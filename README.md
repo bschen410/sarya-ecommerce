@@ -22,7 +22,7 @@
 
 | 層 | 技術 |
 |---|---|
-| 前端 | Vue 3、Vite |
+| 前端 | Vue 3、Vite、Vue Router、Pinia、Tailwind CSS |
 | 後端 | Node.js 24 LTS、Express 5（RESTful API，JWT 驗證） |
 | 資料庫 | PostgreSQL 18 |
 | 部署 | Nginx（靜態檔 + `/api` 反向代理）、Docker Compose |
@@ -36,12 +36,13 @@ backend/
       001_schema.sql        # 資料表
       002_rules_views.sql   # 商業規則 trigger 與 view
     seed.sql                # 示範資料
+frontend/                   # Vue 3 + Vite 前端（前台商城 + 管理後台）
 docs/
   srs/Team7_Phase2.pdf      # 系統需求規格書
 AGENTS.md                   # 給 AI coding agent 的開發說明
 ```
 
-> 目前進度：資料庫 schema 與示範資料已完成，前後端開發中。
+> 目前進度：資料庫 schema 與示範資料、前端骨架已完成，後端開發中。
 
 ## 快速開始
 
@@ -55,6 +56,18 @@ psql -d sarya -v ON_ERROR_STOP=1 -f backend/db/migrations/001_schema.sql
 psql -d sarya -v ON_ERROR_STOP=1 -f backend/db/migrations/002_rules_views.sql
 psql -d sarya -v ON_ERROR_STOP=1 -f backend/db/seed.sql
 ```
+
+### 前端開發伺服器
+
+需要 Node.js 24。
+
+```bash
+cd frontend
+npm install
+npm run dev   # http://localhost:5173，/api 會代理到 http://localhost:3000
+```
+
+後端位址可用環境變數 `VITE_API_PROXY_TARGET` 修改（見 `frontend/.env.example`）。
 
 ### 示範帳號
 

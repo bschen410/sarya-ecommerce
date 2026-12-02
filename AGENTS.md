@@ -21,7 +21,7 @@
 
 ## 目前狀態與目錄結構
 
-目前只有資料庫層，前後端尚未建立。
+資料庫層已完成；前端骨架已建立（`frontend/`），後端尚未建立。
 
 ```
 backend/db/
@@ -29,6 +29,14 @@ backend/db/
     001_schema.sql        # 所有資料表（依 SRS Section 4）
     002_rules_views.sql   # 商業規則 trigger 與 view
   seed.sql                # 示範資料（WMBS-N-802）
+frontend/                 # Vue 3 + Vite + Vue Router + Pinia + Tailwind CSS v4
+  src/api/client.js       # API client：自動帶 JWT、401 時登出並導回登入頁
+  src/stores/             # Pinia：auth（token/角色）、cart、catalog（分類樹）
+  src/router/index.js     # 路由與角色守衛（meta.requiresAuth / meta.roles）
+  src/config/adminMenu.js # 後台側邊選單與各頁可見角色（路由由此產生）
+  src/layouts/            # StorefrontLayout（前台）、AdminLayout（後台）
+  src/assets/main.css     # Tailwind 入口；主題變數以 @theme 定義
+  tests/                  # Vitest
 docs/srs/Team7_Phase2.pdf
 ```
 
@@ -43,6 +51,26 @@ docs/srs/Team7_Phase2.pdf
 
 建立新目錄時請沿用 `backend/`，前端放 `frontend/`。在專案還沒有對應設定檔之前，不要假設
 `npm` script、`docker compose` 指令已經存在；請先檢查，必要時建立並同步更新本檔。
+
+## 前端
+
+```bash
+cd frontend
+npm install
+npm run dev     # http://localhost:5173，/api 代理到 VITE_API_PROXY_TARGET（預設 http://localhost:3000）
+npm test        # Vitest
+npm run build   # 輸出 dist/，正式環境由 Nginx 提供
+```
+
+- 樣式使用 Tailwind CSS v4（`@tailwindcss/vite`），直接寫 utility class；重複的 UI（按鈕、卡片等）
+  抽成 Vue 元件，不要到處複製同一串 class。目前只有基本排版，視覺設計尚未進行。
+- 呼叫後端一律透過 `src/api/client.js` 的 `api.get/post/...`，路徑不含 `/api` 前綴。
+- 新增後台頁面：在 `src/config/adminMenu.js` 加一項並指定 `roles`；管理員自動可見全部。
+- 目前前端假設的 API 介面（後端實作時須對齊或回頭修改前端）：
+  - `POST /api/auth/login` `{ loginid, password }` → `{ token, user: { user_id, loginid, name, roles } }`，
+    `roles` 取自 `v_user_roles`（`customer` / `sales` / `warehouse` / `admin`）
+  - `GET /api/categories` → `category` 表列陣列（`code, name, parent_code, sort_order`）
+  - Token 失效時回 `401`；錯誤回應 body 帶 `message`
 
 ## 資料庫
 
