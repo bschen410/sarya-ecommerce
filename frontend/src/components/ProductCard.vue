@@ -12,20 +12,23 @@ const discount = computed(() => {
 </script>
 
 <template>
-  <article class="overflow-hidden rounded-xl border border-line bg-white">
+  <article class="flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white">
     <div class="relative h-56 bg-media">
       <span v-if="product.salePrice" class="absolute top-3 left-3 rounded bg-white px-2 py-1 text-xs text-sale">
         {{ discount }} 折
       </span>
     </div>
-    <div class="p-4">
+    <div class="flex flex-1 flex-col p-4">
       <p class="text-xs text-gray-400">{{ product.brand }}</p>
-      <p class="mt-2 text-sm font-medium">{{ product.name }}</p>
-      <div v-if="product.salePrice" class="mt-3">
-        <p class="text-lg font-bold text-sale">NT${{ product.salePrice.toLocaleString() }}</p>
-        <p class="text-xs text-gray-400 line-through">NT${{ product.price.toLocaleString() }}</p>
+      <p class="mt-2 line-clamp-2 min-h-10 text-sm font-medium" :title="product.name">{{ product.name }}</p>
+      <!-- mt-auto 讓價格貼齊卡片底部；min-h 讓有無特價的高度相同 -->
+      <div class="mt-auto flex min-h-14 flex-col justify-end pt-3">
+        <template v-if="product.salePrice">
+          <p class="text-lg font-bold text-sale">NT${{ product.salePrice.toLocaleString() }}</p>
+          <p class="text-xs text-gray-400 line-through">NT${{ product.price.toLocaleString() }}</p>
+        </template>
+        <p v-else class="text-lg font-bold">NT${{ product.price.toLocaleString() }}</p>
       </div>
-      <p v-else class="mt-3 text-lg font-bold">NT${{ product.price.toLocaleString() }}</p>
       <p class="mt-1 text-xs text-stock">現貨</p>
     </div>
   </article>

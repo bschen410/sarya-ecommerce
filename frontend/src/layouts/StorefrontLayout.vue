@@ -65,10 +65,10 @@ function logout() {
       <RouterView />
     </main>
 
-    <footer class="mt-12 bg-ink py-8 text-center text-sm text-gray-400">
-      <p class="mt-2">電腦零組件與 3C 的線上商城</p>
-      <p class="mt-4">客服 02-2299-0000 · 週一至週五 09:00–18:00</p>
-      <p class="mt-4 text-xs">© 2026 沙亞 Sarya</p>
+    <footer class="mt-16 bg-ink px-4 py-14 text-center text-sm leading-7 text-gray-400">
+      <p>電腦零組件與 3C 的線上商城</p>
+      <p class="mt-2">客服 02-2299-0000 · 週一至週五 09:00–18:00</p>
+      <p class="mx-auto mt-8 max-w-[1200px] border-t border-white/10 pt-6 text-xs">© 2026 沙亞 Sarya</p>
     </footer>
   </div>
 </template>
