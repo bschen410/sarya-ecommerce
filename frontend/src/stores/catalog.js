@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '@/api/client'
+import { categories as mockCategories } from '@/mocks/categories'
 
 // 將 category 表的扁平資料（code, name, parent_code, sort_order）組成樹狀結構
 export function buildCategoryTree(rows) {
@@ -32,7 +33,8 @@ export const useCatalogStore = defineStore('catalog', () => {
       loaded.value = true
       error.value = null
     } catch (e) {
-      error.value = e
+      // TODO: 後端完成後移除假資料
+      categories.value = buildCategoryTree(mockCategories)
     }
   }
 

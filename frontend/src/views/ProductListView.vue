@@ -31,7 +31,6 @@ const route = useRoute()
 			<input type="checkbox" :value="b" v-model="selectedBrands" />
 			{{ b }}
 		</label>
-		<p>目前勾選：{{ selectedBrands }}</p>
 		<div class="my-3">
 			<button type="button" class="mr-3" :class="{ 'font-bold': sort === 'default' }"
 				@click="sort = 'default'">預設</button>
@@ -43,6 +42,5 @@ const route = useRoute()
 				<ProductCard :product="p" />
 			</li>
 		</ul>
-		<p>篩選與排序（WMBS-N-102、SFCS）待實作。</p>
 	</section>
 </template>

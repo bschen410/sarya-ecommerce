@@ -22,13 +22,19 @@ function logout() {
 
 <template>
   <div class="flex min-h-screen flex-col bg-page">
-    <header>
-      <div class="flex items-center gap-4">
-        <RouterLink :to="{ name: 'home' }">沙亞 Sarya</RouterLink>
+    <div class="bg-ink text-xs text-gray-300">
+      <div class="mx-auto flex max-w-[1200px] gap-8 py-2">
+        <span class="font-bold text-white">全站滿 NT$3,000 免運</span>
+        <span>年終慶｜滿 NT$20,000 整筆 9 折，代碼 SEASON90</span>
+        <span class="ml-auto">客服 02-2299-0000 週一至週五 09:00–18:00</span>
+      </div>
+    </div>
+    <header class="border-b border-line bg-white">
+      <div class="mx-auto flex max-w-[1200px] items-center gap-10 py-3">
+        <RouterLink class="text-lg font-bold tracking-widest text-ink" :to="{ name: 'home' }">Sarya 沙亞</RouterLink>
 
         <form role="search" class="flex flex-1" @submit.prevent="search">
-          <input v-model="keyword" type="search" placeholder="搜尋商品名稱、型號、品牌" aria-label="搜尋商品" class="flex-1" />
-          <button type="submit">搜尋</button>
+          <input v-model="keyword" type="search" placeholder="搜尋商品名稱、型號、品牌" aria-label="搜尋商品" class="flex-1 rounded-full bg-page px-5 py-2 text-sm" />
         </form>
 
         <div class="flex items-center gap-4">
@@ -59,6 +65,10 @@ function logout() {
       <RouterView />
     </main>
 
-    <footer>© 沙亞 Sarya 電腦零組件與 3C 商城</footer>
+    <footer class="mt-12 bg-ink py-8 text-center text-sm text-gray-400">
+      <p class="mt-2">電腦零組件與 3C 的線上商城</p>
+      <p class="mt-4">客服 02-2299-0000 · 週一至週五 09:00–18:00</p>
+      <p class="mt-4 text-xs">© 2026 沙亞 Sarya</p>
+    </footer>
   </div>
 </template>
