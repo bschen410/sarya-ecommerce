@@ -61,3 +61,27 @@ describe('商品詳情頁主圖', () => {
     expect(wrapper.find('svg').exists()).toBe(true)
   })
 })
+
+describe('商品詳情頁價格', () => {
+  beforeEach(() => {
+    window.scrollTo = () => {}
+    setActivePinia(createPinia())
+  })
+
+  it('特價商品顯示特價、原價、省下金額與折數', async () => {
+    const wrapper = await mountAt('/products/12') // 29990 → 26391
+    const text = wrapper.text()
+    expect(text).toContain('NT$26,391')
+    expect(text).toContain('NT$29,990')
+    expect(text).toContain('省 NT$3,599')
+    expect(text).toContain('限時 88 折')
+  })
+
+  it('沒有特價只顯示售價，不顯示折扣', async () => {
+    const wrapper = await mountAt('/products/13') // 15490，無特價
+    const text = wrapper.text()
+    expect(text).toContain('NT$15,490')
+    expect(text).not.toContain('折')
+    expect(text).not.toContain('省')
+  })
+})

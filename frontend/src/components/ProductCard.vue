@@ -1,14 +1,12 @@
 <script setup>
 import { computed } from 'vue'
+import { discountLabel } from '@/utils/price'
 
 const props = defineProps({
   product: { type: Object, required: true },
 })
 
-const discount = computed(() => {
-  const percent = Math.round((props.product.salePrice / props.product.price) * 100)
-  return percent % 10 === 0 ? percent / 10 : percent
-})
+const discount = computed(() => discountLabel(props.product.price, props.product.salePrice))
 </script>
 
 <template>
