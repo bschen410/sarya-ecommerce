@@ -68,7 +68,7 @@ function buyNow() {
 <template>
   <section class="mx-auto max-w-[1200px] py-8">
     <template v-if="product">
-      <nav aria-label="目前位置" class="text-xs text-gray-500">
+      <nav aria-label="目前位置" class="text-xs text-muted">
         <ol class="flex items-center gap-2">
           <li><RouterLink :to="{ name: 'home' }" class="hover:text-ink">首頁</RouterLink></li>
           <template v-if="category">
@@ -84,7 +84,7 @@ function buyNow() {
 
       <div class="mt-6 grid grid-cols-12 gap-14">
         <!-- SRS 每個商品只有一張圖 -->
-        <div class="relative col-span-5 flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-line bg-white">
+        <div class="relative col-span-5 flex aspect-square items-center justify-center overflow-hidden rounded-2xl border border-line bg-white">
           <span v-if="product.salePrice" class="absolute top-4 left-4 rounded bg-sale/10 px-2 py-1 text-xs text-sale">
             限時 {{ discountLabel(product.price, product.salePrice) }} 折
           </span>
@@ -98,20 +98,20 @@ function buyNow() {
         </div>
 
         <div class="col-span-7">
-          <h1 class="mt-1 text-2xl font-bold text-ink">{{ product.name }}</h1>
+          <h1 class="text-3xl leading-snug font-bold text-ink">{{ product.name }}</h1>
 
           <div class="mt-6 rounded-xl border border-line bg-white p-6">
             <div v-if="product.salePrice" class="flex flex-wrap items-baseline gap-3">
-              <p class="text-3xl font-bold text-sale">NT${{ product.salePrice.toLocaleString() }}</p>
-              <p class="text-sm text-gray-400 line-through">NT${{ product.price.toLocaleString() }}</p>
+              <p class="text-3xl font-semibold text-sale">NT${{ product.salePrice.toLocaleString() }}</p>
+              <p class="text-sm text-muted line-through">NT${{ product.price.toLocaleString() }}</p>
               <span class="rounded bg-sale/10 px-2 py-0.5 text-xs text-sale">省 NT${{ (product.price - product.salePrice).toLocaleString() }}</span>
             </div>
-            <p v-else class="text-3xl font-bold text-ink">NT${{ product.price.toLocaleString() }}</p>
+            <p v-else class="text-3xl font-semibold text-ink">NT${{ product.price.toLocaleString() }}</p>
           </div>
 
           <!-- 團隊決定：只顯示有貨 / 缺貨，不顯示數量 -->
-          <p class="mt-5 flex items-center gap-2 text-sm font-medium" :class="product.availableQty > 0 ? 'text-stock' : 'text-gray-400'">
-            <span class="h-2 w-2 rounded-full bg-current" aria-hidden="true"></span>
+          <p class="mt-5 flex items-center gap-2 text-sm font-medium" :class="product.availableQty > 0 ? 'text-ink' : 'text-red-400'">
+            <span class="h-2 w-2 rounded-full" :class="product.availableQty > 0 ? 'bg-stock' : 'bg-current'" aria-hidden="true"></span>
             {{ product.availableQty > 0 ? '現貨' : '缺貨' }}
           </p>
 
@@ -119,7 +119,7 @@ function buyNow() {
             <QuantityStepper v-model="qty" :max="maxQty" :disabled="maxQty === 0" />
             <button
               type="button"
-              class="h-12 flex-1 cursor-pointer rounded-lg border border-line bg-white text-sm font-medium text-ink hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
+              class="h-12 flex-1 cursor-pointer rounded-md border border-line-strong text-sm font-medium text-ink hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
               :disabled="maxQty === 0"
               @click="addToCart"
             >
@@ -127,7 +127,7 @@ function buyNow() {
             </button>
             <button
               type="button"
-              class="h-12 flex-1 cursor-pointer rounded-lg bg-ink text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+              class="h-12 flex-1 cursor-pointer rounded-md bg-primary text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               :disabled="maxQty === 0"
               @click="buyNow"
             >
@@ -135,21 +135,21 @@ function buyNow() {
             </button>
           </div>
           <!-- role="status"：內容改變時螢幕閱讀器會唸出來 -->
-          <p role="status" class="mt-2 min-h-5 text-sm text-gray-500">
+          <p role="status" class="mt-2 min-h-5 text-sm text-muted">
             <template v-if="message">{{ message }}</template>
             <template v-else-if="product.availableQty > 0 && maxQty === 0">購物車裡已有全部可售數量</template>
           </p>
 
           <dl class="mt-4 space-y-3 border-t border-line pt-6 text-sm">
             <div v-for="[label, value] in purchaseInfo" :key="label" class="flex">
-              <dt class="w-16 shrink-0 text-gray-400">{{ label }}</dt>
-              <dd class="text-gray-700">{{ value }}</dd>
+              <dt class="w-16 shrink-0 text-muted">{{ label }}</dt>
+              <dd class="text-body">{{ value }}</dd>
             </div>
           </dl>
         </div>
       </div>
 
-      <div role="tablist" class="mt-16 flex gap-8 border-b border-line text-sm">
+      <div role="tablist" class="mt-16 flex gap-8 border-b border-line text-base">
         <button
           v-for="t in tabs"
           :key="t.value"
@@ -157,7 +157,7 @@ function buyNow() {
           role="tab"
           :aria-selected="tab === t.value"
           class="-mb-px cursor-pointer border-b-2 pb-3"
-          :class="tab === t.value ? 'border-ink font-bold text-ink' : 'border-transparent text-gray-500 hover:text-ink'"
+          :class="tab === t.value ? 'border-ink font-medium text-ink' : 'border-transparent text-muted hover:text-ink'"
           @click="tab = t.value"
         >
           {{ t.label }}
@@ -165,21 +165,21 @@ function buyNow() {
       </div>
 
       <!-- description 可能很長；用 {{ }} 顯示會自動跳脫，不可改用 v-html（WMBS-N-504） -->
-      <p v-if="tab === 'intro'" role="tabpanel" class="mt-6 text-sm leading-7 whitespace-pre-line text-gray-700">
+      <p v-if="tab === 'intro'" role="tabpanel" class="mt-6 text-sm leading-7 whitespace-pre-line text-body">
         {{ product.description || '尚無商品介紹' }}
       </p>
 
       <div v-else-if="tab === 'specs'" role="tabpanel" class="mt-6 overflow-hidden rounded-xl border border-line bg-white">
         <dl class="-mb-px grid grid-cols-2 text-sm">
           <div v-for="[label, value] in specRows" :key="label" class="flex border-b border-line px-6 py-4">
-            <dt class="w-32 shrink-0 text-gray-500">{{ label }}</dt>
-            <dd class="text-ink">{{ value }}</dd>
+            <dt class="w-32 shrink-0 text-muted">{{ label }}</dt>
+            <dd class="font-medium text-ink">{{ value }}</dd>
           </div>
         </dl>
       </div>
 
       <!-- 只有購買且訂單已結案的會員可評價（BR-019） -->
-      <p v-else role="tabpanel" class="mt-6 py-16 text-center text-sm text-gray-400">目前還沒有評價</p>
+      <p v-else role="tabpanel" class="mt-6 py-16 text-center text-sm text-muted">目前還沒有評價</p>
 
       <section v-if="related.length" class="mt-20">
         <h2 class="text-2xl font-bold text-ink">同類商品</h2>
@@ -193,7 +193,7 @@ function buyNow() {
 
     <div v-else class="py-24 text-center">
       <p class="text-lg font-bold text-ink">商品不存在</p>
-      <p class="mt-2 text-sm text-gray-500">這個商品可能已下架，或網址有誤。</p>
+      <p class="mt-2 text-sm text-muted">這個商品可能已下架，或網址有誤。</p>
       <RouterLink :to="{ name: 'products' }" class="mt-6 inline-block text-sm text-ink underline">
         回商品列表
       </RouterLink>

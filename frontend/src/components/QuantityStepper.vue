@@ -15,7 +15,7 @@ function clamp(value) {
   return Math.min(Math.max(n, props.min), props.max)
 }
 
-const buttonClass = 'h-full w-10 cursor-pointer text-lg text-gray-500 hover:text-ink disabled:cursor-not-allowed disabled:opacity-30'
+const buttonClass = 'h-full w-10 cursor-pointer text-lg text-body hover:text-ink disabled:cursor-not-allowed disabled:opacity-30'
 
 function onInput(event) {
   qty.value = clamp(event.target.value)
@@ -24,7 +24,7 @@ function onInput(event) {
 </script>
 
 <template>
-  <div class="inline-flex h-12 items-center rounded-lg border border-line bg-white">
+  <div class="inline-flex h-12 items-center rounded-md border border-line-strong bg-white">
     <button
       type="button"
       :class="buttonClass"
