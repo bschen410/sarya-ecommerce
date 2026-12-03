@@ -29,8 +29,15 @@ const category = computed(() => categories.find((c) => c.code === product.value?
 
       <!-- 左右兩欄：左邊圖片、右邊商品資訊 -->
       <div class="mt-6 grid grid-cols-2 gap-14">
-        <div>
-          <div class="aspect-square rounded-xl border border-line bg-white"></div>
+        <!-- 主圖：SRS 每個商品只有一張圖（product.image），沒有圖時顯示佔位圖示 -->
+        <div class="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-line bg-white">
+          <img v-if="product.image" :src="product.image" :alt="product.name" class="h-full w-full object-contain" />
+          <svg v-else width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+            stroke-linecap="round" stroke-linejoin="round" class="text-gray-300" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <circle cx="9" cy="9" r="2" />
+            <path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" />
+          </svg>
         </div>
 
         <div>

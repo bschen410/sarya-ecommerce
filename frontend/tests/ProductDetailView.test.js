@@ -48,3 +48,16 @@ describe('商品詳情頁麵包屑', () => {
     expect(links[1].attributes('href')).toBe('/products?category=gpu')
   })
 })
+
+describe('商品詳情頁主圖', () => {
+  beforeEach(() => {
+    window.scrollTo = () => {}
+    setActivePinia(createPinia())
+  })
+
+  it('商品沒有圖片時顯示佔位圖示，不產生壞掉的 <img>', async () => {
+    const wrapper = await mountAt('/products/12')
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.find('svg').exists()).toBe(true)
+  })
+})
