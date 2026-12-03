@@ -34,3 +34,17 @@ describe('商品詳情頁', () => {
     expect(wrapper.text()).toContain('商品不存在')
   })
 })
+
+describe('商品詳情頁麵包屑', () => {
+  beforeEach(() => {
+    window.scrollTo = () => {}
+    setActivePinia(createPinia())
+  })
+
+  it('顯示商品分類並連回該分類的商品列表', async () => {
+    const wrapper = await mountAt('/products/12')
+    const links = wrapper.findAll('nav a')
+    expect(links.map((a) => a.text())).toEqual(['首頁', '顯示卡'])
+    expect(links[1].attributes('href')).toBe('/products?category=gpu')
+  })
+})
