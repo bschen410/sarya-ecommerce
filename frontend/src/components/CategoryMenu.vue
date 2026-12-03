@@ -7,11 +7,11 @@ onMounted(() => catalog.fetchCategories())
 </script>
 
 <template>
-  <nav aria-label="商品分類">
-    <ul class="flex gap-4">
-      <li><RouterLink :to="{ name: 'products' }">全部商品</RouterLink></li>
+  <nav class="border-t border-line" aria-label="商品分類">
+    <ul class="mx-auto flex max-w-[1200px] gap-2 py-2 text-sm">
+      <li><RouterLink class="block rounded-lg px-3 py-1 hover:bg-media" :to="{ name: 'products' }">全部商品</RouterLink></li>
       <li v-for="cat in catalog.categories" :key="cat.code" class="group relative">
-        <RouterLink :to="{ name: 'products', query: { category: cat.code } }">{{ cat.name }}</RouterLink>
+        <RouterLink class="block rounded-lg px-3 py-1 hover:bg-media" :to="{ name: 'products', query: { category: cat.code } }">{{ cat.name }}</RouterLink>
         <!-- 子分類：滑過或鍵盤聚焦時展開 -->
         <ul
           v-if="cat.children.length"

@@ -1,3 +1,10 @@
 @import "tailwindcss";
 
-/* 設計用的主題變數（顏色、字型等）之後在這裡用 @theme 定義 */
+@theme {
+  --color-ink: #232d36;
+  --color-page: #f5f6f8;
+  --color-media: #edf0f3;
+  --color-line: #e1e5ea;
+  --color-sale: #a0685a;
+  --color-stock: #5a8a6a;
+}
