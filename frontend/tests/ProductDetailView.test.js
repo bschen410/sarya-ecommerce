@@ -140,3 +140,55 @@ describe('商品詳情頁購買', () => {
     expect(buttonByText(wrapper, '直接購買').attributes('disabled')).toBeDefined()
   })
 })
+
+describe('商品詳情頁分頁', () => {
+  beforeEach(() => {
+    window.scrollTo = () => {}
+    setActivePinia(createPinia())
+  })
+
+  const clickTab = (wrapper, label) => wrapper.findAll('[role="tab"]').find((t) => t.text() === label).trigger('click')
+
+  it('預設顯示商品介紹', async () => {
+    const wrapper = await mountAt('/products/12')
+    expect(wrapper.find('[role="tabpanel"]').text()).toBe('軍規用料，三風扇散熱。')
+  })
+
+  it('規格分頁包含基本資料與分類規格', async () => {
+    const wrapper = await mountAt('/products/12')
+    await clickTab(wrapper, '規格')
+    const rows = wrapper.findAll('[role="tabpanel"] dl > div').map((row) => [row.find('dt').text(), row.find('dd').text()])
+    expect(rows).toEqual([
+      ['品牌', 'ASUS'],
+      ['型號', 'TUF-RTX5070TI-O16G-GAMING'],
+      ['晶片', 'GeForce RTX 5070 Ti'],
+      ['顯存容量', '16 GB'],
+      ['建議電源', '750 W'],
+      ['保固', '36 個月'],
+      ['序號管理', '是'],
+    ])
+  })
+
+  it('切到評價分頁時只顯示評價內容', async () => {
+    const wrapper = await mountAt('/products/12')
+    await clickTab(wrapper, '評價')
+    expect(wrapper.find('[aria-selected="true"]').text()).toBe('評價')
+    expect(wrapper.findAll('[role="tabpanel"]')).toHaveLength(1)
+    expect(wrapper.text()).toContain('目前還沒有評價')
+  })
+})
+
+describe('商品詳情頁購物資訊', () => {
+  beforeEach(() => {
+    window.scrollTo = () => {}
+    setActivePinia(createPinia())
+  })
+
+  it('顯示保固、配送與付款方式', async () => {
+    const wrapper = await mountAt('/products/12')
+    const text = wrapper.text()
+    expect(text).toContain('36 個月')
+    expect(text).toContain('宅配、超商取貨')
+    expect(text).toContain('信用卡、ATM 轉帳')
+  })
+})

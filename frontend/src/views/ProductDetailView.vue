@@ -15,6 +15,25 @@ const cart = useCartStore()
 const product = computed(() => products.find((p) => p.productid === Number(route.params.id)))
 const category = computed(() => categories.find((c) => c.code === product.value.category))
 
+const tabs = [
+  { value: 'intro', label: '商品介紹' },
+  { value: 'specs', label: '規格' },
+  { value: 'reviews', label: '評價' },
+]
+const tab = ref('intro')
+const purchaseInfo = computed(() => [
+  ['保固', `${product.value.warrantyMonths} 個月`],
+  ['配送', '宅配、超商取貨'], // PLS-F-002
+  ['付款', '信用卡、ATM 轉帳'], // PLS-F-001
+])
+const specRows = computed(() => [
+  ['品牌', product.value.brand],
+  ['型號', product.value.model],
+  ...Object.entries(product.value.specs),
+  ['保固', `${product.value.warrantyMonths} 個月`],
+  ['序號管理', product.value.snRequired ? '是' : '否'],
+])
+
 const qty = ref(1)
 const message = ref('')
 // 可加入上限 = 可售數量 − 購物車已有數量（SCS-F-002、BR-004）
@@ -58,9 +77,9 @@ function buyNow() {
         </ol>
       </nav>
 
-      <div class="mt-6 grid grid-cols-2 gap-14">
+      <div class="mt-6 grid grid-cols-12 gap-14">
         <!-- SRS 每個商品只有一張圖 -->
-        <div class="relative flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-line bg-white">
+        <div class="relative col-span-5 flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-line bg-white">
           <span v-if="product.salePrice" class="absolute top-4 left-4 rounded bg-sale/10 px-2 py-1 text-xs text-sale">
             限時 {{ discountLabel(product.price, product.salePrice) }} 折
           </span>
@@ -73,8 +92,7 @@ function buyNow() {
           </svg>
         </div>
 
-        <div>
-          <p class="text-xs text-gray-400">{{ product.brand }}</p>
+        <div class="col-span-7">
           <h1 class="mt-1 text-2xl font-bold text-ink">{{ product.name }}</h1>
 
           <div class="mt-6 rounded-xl border border-line bg-white p-6">
@@ -116,8 +134,47 @@ function buyNow() {
             <template v-if="message">{{ message }}</template>
             <template v-else-if="product.availableQty > 0 && maxQty === 0">購物車裡已有全部可售數量</template>
           </p>
+
+          <dl class="mt-4 space-y-3 border-t border-line pt-6 text-sm">
+            <div v-for="[label, value] in purchaseInfo" :key="label" class="flex">
+              <dt class="w-16 shrink-0 text-gray-400">{{ label }}</dt>
+              <dd class="text-gray-700">{{ value }}</dd>
+            </div>
+          </dl>
         </div>
       </div>
+
+      <div role="tablist" class="mt-16 flex gap-8 border-b border-line text-sm">
+        <button
+          v-for="t in tabs"
+          :key="t.value"
+          type="button"
+          role="tab"
+          :aria-selected="tab === t.value"
+          class="-mb-px cursor-pointer border-b-2 pb-3"
+          :class="tab === t.value ? 'border-ink font-bold text-ink' : 'border-transparent text-gray-500 hover:text-ink'"
+          @click="tab = t.value"
+        >
+          {{ t.label }}
+        </button>
+      </div>
+
+      <!-- description 可能很長；用 {{ }} 顯示會自動跳脫，不可改用 v-html（WMBS-N-504） -->
+      <p v-if="tab === 'intro'" role="tabpanel" class="mt-6 text-sm leading-7 whitespace-pre-line text-gray-700">
+        {{ product.description || '尚無商品介紹' }}
+      </p>
+
+      <div v-else-if="tab === 'specs'" role="tabpanel" class="mt-6 overflow-hidden rounded-xl border border-line bg-white">
+        <dl class="-mb-px grid grid-cols-2 text-sm">
+          <div v-for="[label, value] in specRows" :key="label" class="flex border-b border-line px-6 py-4">
+            <dt class="w-32 shrink-0 text-gray-500">{{ label }}</dt>
+            <dd class="text-ink">{{ value }}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- 只有購買且訂單已結案的會員可評價（BR-019） -->
+      <p v-else role="tabpanel" class="mt-6 py-16 text-center text-sm text-gray-400">目前還沒有評價</p>
     </template>
 
     <div v-else class="py-24 text-center">
