@@ -5,9 +5,21 @@ defineProps({
 </script>
 
 <template>
-  <article>
-    <p>{{ product.brand }}</p>
-    <p>{{ product.name }}</p>
-    <p>{{ product.price.toLocaleString() }}</p>
+  <article class="overflow-hidden rounded-xl border border-line bg-white">
+    <div class="relative h-56 bg-media">
+      <span v-if="product.salePrice" class="absolute top-3 left-3 rounded bg-white px-2 py-1 text-xs text-sale">
+        {{ Math.round(product.salePrice / product.price * 100) }} 折
+      </span>
+    </div>
+    <div class="p-4">
+      <p class="text-xs text-gray-400">{{ product.brand }}</p>
+      <p class="mt-2 text-sm font-medium">{{ product.name }}</p>
+      <div v-if="product.salePrice" class="mt-3">
+        <p class="text-lg font-bold text-sale">NT${{ product.salePrice.toLocaleString() }}</p>
+        <p class="text-xs text-gray-400 line-through">NT${{ product.price.toLocaleString() }}</p>
+      </div>
+      <p v-else class="mt-3 text-lg font-bold">NT${{ product.price.toLocaleString() }}</p>
+      <p class="mt-1 text-xs text-stock">現貨</p>
+    </div>
   </article>
 </template>

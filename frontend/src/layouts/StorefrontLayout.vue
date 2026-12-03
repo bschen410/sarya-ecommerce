@@ -21,7 +21,7 @@ function logout() {
 </script>
 
 <template>
-  <div class="flex min-h-screen flex-col">
+  <div class="flex min-h-screen flex-col bg-page">
     <header>
       <div class="flex items-center gap-4">
         <RouterLink :to="{ name: 'home' }">沙亞 Sarya</RouterLink>
