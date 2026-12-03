@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { createAppRouter } from '@/router'
 import ProductDetailView from '@/views/ProductDetailView.vue'
+import StorefrontLayout from '@/layouts/StorefrontLayout.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 
@@ -83,8 +84,8 @@ describe('商品詳情頁價格', () => {
     const wrapper = await mountAt('/products/13') // 15490，無特價
     const text = wrapper.text()
     expect(text).toContain('NT$15,490')
-    expect(text).not.toContain('折')
-    expect(text).not.toContain('省')
+    expect(text).not.toContain('限時')
+    expect(text).not.toContain('省 NT$')
   })
 })
 
@@ -190,5 +191,38 @@ describe('商品詳情頁購物資訊', () => {
     expect(text).toContain('36 個月')
     expect(text).toContain('宅配、超商取貨')
     expect(text).toContain('信用卡、ATM 轉帳')
+  })
+})
+
+describe('商品詳情頁同類商品', () => {
+  beforeEach(() => {
+    window.scrollTo = () => {}
+    setActivePinia(createPinia())
+  })
+
+  it('顯示同分類的其他商品，不含自己', async () => {
+    const wrapper = await mountAt('/products/12')
+    const names = wrapper.findAll('section section li').map((li) => li.find('[title]').text())
+    expect(names).toHaveLength(3)
+    expect(names.every((n) => n.includes('顯示卡'))).toBe(true)
+    expect(names).not.toContain('ASUS TUF Gaming GeForce RTX 5070 Ti 16GB 顯示卡')
+  })
+
+  it('從同類商品跳到另一個商品時，數量與分頁重設', async () => {
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/products/12')
+    // 掛載整個前台版面，才會用到 RouterView 的 key；分類選單會呼叫 API，先換成空元件
+    const wrapper = mount(StorefrontLayout, { global: { plugins: [router], stubs: { CategoryMenu: true } } })
+    await vi.waitFor(() => expect(wrapper.find('h1').exists()).toBe(true))
+
+    await wrapper.find('[aria-label="增加數量"]').trigger('click')
+    await wrapper.findAll('[role="tab"]').find((t) => t.text() === '規格').trigger('click')
+    expect(wrapper.find('[aria-label="數量"]').element.value).toBe('2')
+
+    await wrapper.find('section section li a').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.params.id).not.toBe('12'))
+    await flushPromises()
+    expect(wrapper.find('[aria-label="數量"]').element.value).toBe('1')
+    expect(wrapper.find('[aria-selected="true"]').text()).toBe('商品介紹')
   })
 })

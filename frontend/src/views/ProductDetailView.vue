@@ -7,6 +7,7 @@ import { discountLabel } from '@/utils/price'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 import QuantityStepper from '@/components/QuantityStepper.vue'
+import ProductCard from '@/components/ProductCard.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -21,6 +22,10 @@ const tabs = [
   { value: 'reviews', label: '評價' },
 ]
 const tab = ref('intro')
+const related = computed(() =>
+  products.filter((p) => p.category === product.value.category && p.productid !== product.value.productid).slice(0, 4),
+)
+
 const purchaseInfo = computed(() => [
   ['保固', `${product.value.warrantyMonths} 個月`],
   ['配送', '宅配、超商取貨'], // PLS-F-002
@@ -175,6 +180,15 @@ function buyNow() {
 
       <!-- 只有購買且訂單已結案的會員可評價（BR-019） -->
       <p v-else role="tabpanel" class="mt-6 py-16 text-center text-sm text-gray-400">目前還沒有評價</p>
+
+      <section v-if="related.length" class="mt-20">
+        <h2 class="text-2xl font-bold text-ink">同類商品</h2>
+        <ul class="mt-6 grid auto-rows-fr grid-cols-4 gap-4">
+          <li v-for="p in related" :key="p.productid">
+            <ProductCard :product="p" />
+          </li>
+        </ul>
+      </section>
     </template>
 
     <div v-else class="py-24 text-center">
