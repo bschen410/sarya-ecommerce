@@ -28,7 +28,8 @@ const discount = computed(() => discountLabel(props.product.price, props.product
           </template>
           <p v-else class="text-lg font-bold">NT${{ product.price.toLocaleString() }}</p>
         </div>
-        <p class="mt-1 text-xs text-stock">現貨</p>
+        <p v-if="product.availableQty > 0" class="mt-1 text-xs text-stock">現貨</p>
+        <p v-else class="mt-1 text-xs text-gray-400">缺貨</p>
       </div>
     </article>
   </RouterLink>

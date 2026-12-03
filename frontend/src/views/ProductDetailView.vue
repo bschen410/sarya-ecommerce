@@ -1,15 +1,57 @@
 <script setup>
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { products } from '@/mocks/products'
 import { categories } from '@/mocks/categories'
 import { discountLabel } from '@/utils/price'
+import { useAuthStore } from '@/stores/auth'
+import { useCartStore } from '@/stores/cart'
+import QuantityStepper from '@/components/QuantityStepper.vue'
 
 const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const cart = useCartStore()
 const product = computed(() => products.find((p) => p.productid === Number(route.params.id)))
 const category = computed(() => categories.find((c) => c.code === product.value?.category))
 const discount = computed(() => discountLabel(product.value.price, product.value.salePrice))
 const savings = computed(() => product.value.price - product.value.salePrice)
+
+// 購買數量
+const qty = ref(1)
+const message = ref('')
+const inStock = computed(() => (product.value?.availableQty ?? 0) > 0)
+// 可加入的上限 = 可售數量 − 購物車裡已有的數量（SCS-F-002、BR-004）
+const maxQty = computed(() => Math.max((product.value?.availableQty ?? 0) - cart.qtyOf(product.value?.productid), 0))
+
+// 從一個商品切到另一個商品時，元件不會重建，要手動重設
+watch(
+  () => route.params.id,
+  () => {
+    qty.value = 1
+    message.value = ''
+  },
+)
+
+// 加入購物車前須登入（SRS 1.2：加入購物車和結帳前須經 AMS 註冊或登入）
+function addToCart() {
+  if (!auth.isLoggedIn) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return false
+  }
+  if (!auth.roles.includes('customer')) {
+    message.value = '只有會員帳號可以購物'
+    return false
+  }
+  cart.addItem(product.value.productid, qty.value)
+  qty.value = 1
+  message.value = '已加入購物車'
+  return true
+}
+
+function buyNow() {
+  if (addToCart()) router.push({ name: 'cart' })
+}
 </script>
 
 <template>
@@ -59,6 +101,38 @@ const savings = computed(() => product.value.price - product.value.salePrice)
             </div>
             <p v-else class="text-3xl font-bold text-ink">NT${{ product.price.toLocaleString() }}</p>
           </div>
+
+          <!-- 庫存狀態：依團隊決定先只顯示有貨 / 缺貨，不顯示數量 -->
+          <p class="mt-5 flex items-center gap-2 text-sm font-medium" :class="inStock ? 'text-stock' : 'text-gray-400'">
+            <span class="h-2 w-2 rounded-full bg-current" aria-hidden="true"></span>
+            {{ inStock ? '現貨' : '缺貨' }}
+          </p>
+
+          <!-- 數量與購買按鈕 -->
+          <div class="mt-4 flex gap-3">
+            <QuantityStepper v-model="qty" :max="maxQty" :disabled="maxQty === 0" />
+            <button
+              type="button"
+              class="h-12 flex-1 cursor-pointer rounded-lg border border-line bg-white text-sm font-medium text-ink hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
+              :disabled="maxQty === 0"
+              @click="addToCart"
+            >
+              加入購物車
+            </button>
+            <button
+              type="button"
+              class="h-12 flex-1 cursor-pointer rounded-lg bg-ink text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+              :disabled="maxQty === 0"
+              @click="buyNow"
+            >
+              直接購買
+            </button>
+          </div>
+          <!-- role="status"：內容改變時螢幕閱讀器會唸出來 -->
+          <p role="status" class="mt-2 min-h-5 text-sm text-gray-500">
+            <template v-if="message">{{ message }}</template>
+            <template v-else-if="inStock && maxQty === 0">購物車裡已有全部可售數量</template>
+          </p>
         </div>
       </div>
     </template>

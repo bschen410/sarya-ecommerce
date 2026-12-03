@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { createAppRouter } from '@/router'
 import ProductDetailView from '@/views/ProductDetailView.vue'
+import { useAuthStore } from '@/stores/auth'
+import { useCartStore } from '@/stores/cart'
 
 async function mountAt(path) {
   const router = createAppRouter(createMemoryHistory())
@@ -83,5 +85,58 @@ describe('商品詳情頁價格', () => {
     expect(text).toContain('NT$15,490')
     expect(text).not.toContain('折')
     expect(text).not.toContain('省')
+  })
+})
+
+describe('商品詳情頁購買', () => {
+  beforeEach(() => {
+    window.scrollTo = () => {}
+    localStorage.clear()
+    setActivePinia(createPinia())
+  })
+
+  const buttonByText = (wrapper, text) => wrapper.findAll('button').find((b) => b.text() === text)
+
+  it('未登入按加入購物車導向登入頁，登入後回到本頁', async () => {
+    const wrapper = await mountAt('/products/12')
+    await buttonByText(wrapper, '加入購物車').trigger('click')
+    // 登入頁是延遲載入，要等動態 import 完成路由才會切換
+    await vi.waitFor(() => expect(wrapper.vm.$router.currentRoute.value.name).toBe('login'))
+    const route = wrapper.vm.$router.currentRoute.value
+    expect(route.query.redirect).toBe('/products/12')
+    expect(useCartStore().count).toBe(0)
+  })
+
+  it('會員加入購物車後數量重設為 1 並顯示提示', async () => {
+    useAuthStore().setSession('token', { user_id: 1, name: 'test', roles: ['customer'] })
+    const wrapper = await mountAt('/products/12')
+    await wrapper.findAll('button').find((b) => b.attributes('aria-label') === '增加數量').trigger('click')
+    await buttonByText(wrapper, '加入購物車').trigger('click')
+    expect(useCartStore().items).toEqual([{ productid: 12, qty: 2 }])
+    expect(wrapper.find('input').element.value).toBe('1')
+    expect(wrapper.text()).toContain('已加入購物車')
+  })
+
+  it('員工帳號不能加入購物車', async () => {
+    useAuthStore().setSession('token', { user_id: 2, name: 'sales', roles: ['sales'] })
+    const wrapper = await mountAt('/products/12')
+    await buttonByText(wrapper, '加入購物車').trigger('click')
+    expect(useCartStore().count).toBe(0)
+    expect(wrapper.text()).toContain('只有會員帳號可以購物')
+  })
+
+  it('購物車已有全部可售數量時不能再加入', async () => {
+    useAuthStore().setSession('token', { user_id: 1, name: 'test', roles: ['customer'] })
+    useCartStore().addItem(1, 3) // 商品 1 可售 3 件
+    const wrapper = await mountAt('/products/1')
+    expect(buttonByText(wrapper, '加入購物車').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('購物車裡已有全部可售數量')
+  })
+
+  it('缺貨商品顯示缺貨並停用購買按鈕', async () => {
+    const wrapper = await mountAt('/products/31')
+    expect(wrapper.text()).toContain('缺貨')
+    expect(buttonByText(wrapper, '加入購物車').attributes('disabled')).toBeDefined()
+    expect(buttonByText(wrapper, '直接購買').attributes('disabled')).toBeDefined()
   })
 })
