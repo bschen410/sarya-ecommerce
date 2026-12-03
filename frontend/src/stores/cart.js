@@ -15,7 +15,6 @@ export const useCartStore = defineStore('cart', () => {
     return items.value.find((item) => item.productid === productid)?.qty ?? 0
   }
 
-  // 同一商品再加入時累加數量，不重複新增一列
   function addItem(productid, qty) {
     const existing = items.value.find((item) => item.productid === productid)
     if (existing) existing.qty += qty

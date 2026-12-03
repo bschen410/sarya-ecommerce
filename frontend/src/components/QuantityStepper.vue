@@ -1,5 +1,5 @@
 <script setup>
-// 數量選擇器（− 數字 +），用 v-model 綁定數量；購物車頁也會用到
+// 數量選擇器（− 數字 +），用 v-model 綁定數量
 const qty = defineModel({ type: Number, required: true })
 
 const props = defineProps({
