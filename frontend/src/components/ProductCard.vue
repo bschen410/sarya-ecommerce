@@ -1,6 +1,13 @@
 <script setup>
-defineProps({
+import { computed } from 'vue'
+
+const props = defineProps({
   product: { type: Object, required: true },
+})
+
+const discount = computed(() => {
+  const percent = Math.round((props.product.salePrice / props.product.price) * 100)
+  return percent % 10 === 0 ? percent / 10 : percent
 })
 </script>
 
@@ -8,7 +15,7 @@ defineProps({
   <article class="overflow-hidden rounded-xl border border-line bg-white">
     <div class="relative h-56 bg-media">
       <span v-if="product.salePrice" class="absolute top-3 left-3 rounded bg-white px-2 py-1 text-xs text-sale">
-        {{ Math.round(product.salePrice / product.price * 100) }} 折
+        {{ discount }} 折
       </span>
     </div>
     <div class="p-4">
