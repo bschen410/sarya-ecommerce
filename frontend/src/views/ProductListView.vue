@@ -3,21 +3,28 @@ import { useRoute } from 'vue-router'
 import { products } from '@/mocks/products'
 import ProductCard from '@/components/ProductCard.vue'
 import { ref, computed } from 'vue'
+import { categories } from '@/mocks/categories'
 
 const brands = ['ASUS', 'MSI', 'GIGABYTE']
 const selectedBrands = ref([])
 const visibleProducts = computed(() => {
 	const list = products.filter(
-		(p) => selectedBrands.value.length === 0 || selectedBrands.value.includes(p.brand),
-	)
+		(p) => {
+      const matachBrand = selectedBrands.value.length === 0 || selectedBrands.value.includes(p.brand)
+      const matchCategory = !route.query.category || p.category === route.query.category
+      return matachBrand && matchCategory
+  })
 	if (sort.value === 'asc') list.sort((a, b) => finalPrice(a) - finalPrice(b))
 	else if (sort.value === 'desc') list.sort((a, b) => finalPrice(b) - finalPrice(a))
 	return list
 })
 const sort = ref('default')
 const finalPrice = (p) => p.salePrice ?? p.price
-const title = '顯示卡'
 const route = useRoute()
+const title = computed(() => {
+  const found = categories.find((c) => c.code === route.query.category)
+  return found ? found.name : '全部商品'
+})
 </script>
 
 <template>
