@@ -62,7 +62,8 @@ function logout() {
     </header>
 
     <main class="flex-1">
-      <RouterView />
+      <!-- 以 path 當 key：/products/12 → /products/13 時重建頁面，狀態不會殘留；只改 query 時不重建 -->
+      <RouterView :key="$route.path" />
     </main>
 
     <footer class="mt-16 bg-ink px-4 py-14 text-center text-sm leading-7 text-gray-400">
