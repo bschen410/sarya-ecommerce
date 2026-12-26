@@ -36,6 +36,7 @@ frontend/                 # Vue 3 + Vite + Vue Router + Pinia + Tailwind CSS v4
   src/config/adminMenu.js # 後台側邊選單與各頁可見角色（路由由此產生）
   src/layouts/            # StorefrontLayout（前台）、AdminLayout（後台）
   src/assets/main.css     # Tailwind 入口；主題變數以 @theme 定義
+  src/utils/              # 共用純函式（不依賴 Vue），例如 price.js 的折數計算
   tests/                  # Vitest
 docs/srs/Team7_Phase2.pdf
 ```

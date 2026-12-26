@@ -61,3 +61,14 @@ describe('路由權限', () => {
     expect(router.currentRoute.value.name).toBe('products')
   })
 })
+
+describe('商品詳情路由', () => {
+  it('/products/:id 進入商品詳情頁，不需登入', async () => {
+    window.scrollTo = () => {}
+    setActivePinia(createPinia())
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/products/12')
+    expect(router.currentRoute.value.name).toBe('product-detail')
+    expect(router.currentRoute.value.params.id).toBe('12')
+  })
+})

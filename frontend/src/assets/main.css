@@ -5,6 +5,10 @@
   --color-page: #f5f6f8;
   --color-media: #edf0f3;
   --color-line: #e1e5ea;
+  --color-line-strong: #c8d0d8;
   --color-sale: #a0685a;
   --color-stock: #5a8a6a;
+  --color-primary: #4f6271;
+  --color-muted: #7a8692;
+  --color-body: #46525d;
 }

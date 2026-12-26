@@ -19,5 +19,17 @@ export const useCartStore = defineStore('cart', () => {
     }
   }
 
-  return { items, count, setItems, initializeDemo }
+  return { items, count, setItems, initializeDemo, qtyOf, addItem }
+  function qtyOf(productid) {
+    return items.value.find((item) => item.productid === productid)?.qty ?? 0
+  }
+
+  function addItem(productid, qty) {
+    const existing = items.value.find((item) => item.productid === productid)
+    if (existing) existing.qty += qty
+    else items.value.push({ productid, qty })
+    initialized.value = true
+  }
+
+  return { items, count, setItems, qtyOf, addItem }
 })
