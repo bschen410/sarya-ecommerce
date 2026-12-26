@@ -19,7 +19,9 @@ const discount = computed(() => discountLabel(props.product.price, props.product
       </div>
       <div class="flex flex-1 flex-col p-4">
         <p class="text-xs text-gray-400">{{ product.brand }}</p>
+        <slot name="media" />
         <p class="mt-2 line-clamp-2 min-h-10 text-sm font-medium" :title="product.name">{{ product.name }}</p>
+        <slot name="details" />
         <!-- mt-auto 讓價格貼齊卡片底部；min-h 讓有無特價的高度相同 -->
         <div class="mt-auto flex min-h-14 flex-col justify-end pt-3">
           <template v-if="product.salePrice">
