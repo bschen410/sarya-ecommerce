@@ -1,7 +1,15 @@
 <script setup>
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
+const router = useRouter()
 const auth = useAuthStore()
+const unavailableSections = ['沙幣紀錄', '收件地址', '個人資料', '我的估價單']
+
+function logout() {
+  auth.logout()
+  router.push({ name: 'home' })
+}
 </script>
 
 <template>
@@ -56,6 +64,32 @@ const auth = useAuthStore()
       </div>
     </div>
 
-    <p class="mt-6">個人資料、收件地址、訂單查詢、沙幣紀錄（WMBS-N-108）待實作。</p>
+    <div class="mt-7 grid items-start gap-6 md:grid-cols-[200px_minmax(0,1fr)]">
+      <nav aria-label="會員中心選單">
+        <ul class="space-y-1 text-sm">
+          <li>
+            <span class="block rounded-lg border-l-2 border-primary bg-white px-4 py-3 font-bold" aria-current="true">
+              訂單查詢
+            </span>
+          </li>
+          <li v-for="section in unavailableSections" :key="section">
+            <button type="button" disabled class="w-full cursor-not-allowed rounded-lg px-4 py-3 text-left text-muted">
+              {{ section }}
+            </button>
+          </li>
+          <li>
+            <button type="button" class="w-full rounded-lg px-4 py-3 text-left hover:bg-white" @click="logout">
+              登出
+            </button>
+          </li>
+        </ul>
+        <p class="px-4 pt-2 text-xs text-muted">其他功能尚未開放</p>
+      </nav>
+
+      <section>
+        <h2 class="text-xl font-bold">訂單查詢</h2>
+        <p class="mt-4 text-sm text-muted">訂單查詢功能尚未開放。</p>
+      </section>
+    </div>
   </section>
 </template>
