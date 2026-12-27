@@ -1,0 +1,17 @@
+import express from 'express'
+import { errorHandler, notFound } from './middleware/errorHandler.js'
+import { categoriesRouter } from './routes/categories.js'
+import { healthRouter } from './routes/health.js'
+
+export const app = express()
+
+app.disable('x-powered-by')
+app.use(express.json())
+
+// 新增 API：在 routes/ 建一個檔案，並在這裡掛上路徑
+app.use('/api/health', healthRouter)
+app.use('/api/categories', categoriesRouter)
+
+// 必須放在所有路由之後
+app.use(notFound)
+app.use(errorHandler)

@@ -1,0 +1,64 @@
+# 沙亞 Sarya 部署設定（WMBS-N-801）
+#   docker compose up --build   啟動全部服務，網站在 http://localhost:8080
+#   docker compose down -v      停止並刪除資料庫資料，下次啟動會重新建庫
+# 所有設定都有預設值，要修改時複製 .env.example 為 .env。
+name: sarya
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sarya}
+      POSTGRES_USER: ${POSTGRES_USER:-sarya}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sarya_dev}
+      # 初始化時決定資料庫時區；CURRENT_DATE（活動起訖日）以台灣日期為準
+      TZ: Asia/Taipei
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18 的 image 要掛在 /var/lib/postgresql，不是舊版的 .../data
+      - db-data:/var/lib/postgresql
+      # 只在資料庫是空的時候依檔名順序執行；新增 migration 時在這裡加一行
+      - ./backend/db/migrations/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./backend/db/migrations/002_rules_views.sql:/docker-entrypoint-initdb.d/002_rules_views.sql:ro
+      - ./backend/db/seed.sql:/docker-entrypoint-initdb.d/999_seed.sql:ro
+    healthcheck:
+      # 用 TCP 檢查：初始化期間的暫時伺服器只開 socket，不會被誤判為已就緒
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-sarya}
+      POSTGRES_USER: ${POSTGRES_USER:-sarya}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sarya_dev}
+    ports:
+      # 給前端開發伺服器（npm run dev）代理用；正式流量走 web
+      - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 6s
+      retries: 10
+
+  # Nginx：前端靜態檔 + /api 反向代理
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+        # 後端重建後 IP 會變，Nginx 要跟著重啟才會重新解析
+        restart: true
+
+volumes:
+  db-data:
