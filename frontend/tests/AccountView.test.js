@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { createAppRouter } from '@/router'
 import { useAuthStore } from '@/stores/auth'
+import { demoOrders } from '@/mocks/orders'
 import AccountView from '@/views/AccountView.vue'
 
 describe('會員中心選單', () => {
@@ -49,5 +50,71 @@ describe('會員中心選單', () => {
     expect(second.attributes('aria-expanded')).toBe('false')
     expect(secondDetails.isVisible()).toBe(false)
     wrapper.unmount()
+  })
+
+  it('依狀態篩選訂單並可切回全部', async () => {
+    const router = createAppRouter(createMemoryHistory())
+    const wrapper = mount(AccountView, { global: { plugins: [router] } })
+    const filters = wrapper.get('[aria-label="篩選訂單狀態"]')
+    const filterButton = (label) => filters.findAll('button').find((button) => button.text() === label)
+    const orderIds = () => wrapper.findAll('button[aria-controls^="order-details-"]')
+      .map((button) => button.attributes('aria-controls'))
+
+    expect(filterButton('全部').attributes('aria-pressed')).toBe('true')
+    expect(orderIds()).toHaveLength(3)
+
+    for (const [label, id] of [
+      ['進行中', 'SY20261128-0042'],
+      ['已結案', 'SY20261115-0017'],
+      ['已取消', 'SY20261102-0008'],
+    ]) {
+      await filterButton(label).trigger('click')
+      expect(filterButton(label).attributes('aria-pressed')).toBe('true')
+      expect(orderIds()).toEqual([`order-details-${id}`])
+    }
+
+    await filterButton('全部').trigger('click')
+    expect(orderIds()).toHaveLength(3)
+    wrapper.unmount()
+  })
+
+  it('沒有符合狀態的訂單時顯示提示', async () => {
+    const cancelledOrder = demoOrders.pop()
+    try {
+      const router = createAppRouter(createMemoryHistory())
+      const wrapper = mount(AccountView, { global: { plugins: [router] } })
+      const filters = wrapper.get('[aria-label="篩選訂單狀態"]')
+      await filters.findAll('button').find((button) => button.text() === '已取消').trigger('click')
+
+      expect(wrapper.text()).toContain('沒有符合條件的示範訂單')
+      expect(wrapper.findAll('button[aria-controls^="order-details-"]')).toHaveLength(0)
+      wrapper.unmount()
+    } finally {
+      demoOrders.push(cancelledOrder)
+    }
+  })
+
+  it('進行中包含已接單、處理中和出貨中', async () => {
+    const originalLength = demoOrders.length
+    demoOrders.push(
+      { ...demoOrders[0], id: 'received-demo', status: '已接單' },
+      { ...demoOrders[0], id: 'processing-demo', status: '處理中' },
+    )
+    try {
+      const router = createAppRouter(createMemoryHistory())
+      const wrapper = mount(AccountView, { global: { plugins: [router] } })
+      const filters = wrapper.get('[aria-label="篩選訂單狀態"]')
+      await filters.findAll('button').find((button) => button.text() === '進行中').trigger('click')
+
+      expect(wrapper.findAll('button[aria-controls^="order-details-"]')
+        .map((button) => button.attributes('aria-controls'))).toEqual([
+        'order-details-SY20261128-0042',
+        'order-details-received-demo',
+        'order-details-processing-demo',
+      ])
+      wrapper.unmount()
+    } finally {
+      demoOrders.splice(originalLength)
+    }
   })
 })

@@ -1,7 +1,18 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { demoOrders } from '@/mocks/orders'
 
+const filters = [
+  { label: '全部', statuses: null },
+  { label: '進行中', statuses: ['已接單', '處理中', '出貨中'] },
+  { label: '已結案', statuses: ['已結案'] },
+  { label: '已取消', statuses: ['已取消'] },
+]
+const selectedFilter = ref('全部')
+const filteredOrders = computed(() => {
+  const statuses = filters.find((filter) => filter.label === selectedFilter.value).statuses
+  return statuses ? demoOrders.filter((order) => statuses.includes(order.status)) : demoOrders
+})
 const expandedOrderId = ref(demoOrders[0].id)
 const money = (amount) => `NT$${amount.toLocaleString('zh-TW')}`
 
@@ -12,9 +23,28 @@ function toggleOrder(id) {
 
 <template>
   <div>
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <h2 class="text-xl font-bold">訂單查詢</h2>
+      <div role="group" aria-label="篩選訂單狀態" class="flex flex-wrap gap-2">
+        <button
+          v-for="filter in filters"
+          :key="filter.label"
+          type="button"
+          class="cursor-pointer rounded-full border px-4 py-1.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          :class="selectedFilter === filter.label ? 'border-ink bg-ink text-white' : 'border-line-strong bg-white text-body hover:bg-media'"
+          :aria-pressed="selectedFilter === filter.label"
+          @click="selectedFilter = filter.label"
+        >
+          {{ filter.label }}
+        </button>
+      </div>
+    </div>
     <p class="mt-2 text-xs text-muted">以下為示範訂單，尚未串接實際資料。</p>
-    <ul class="mt-4 space-y-3">
-      <li v-for="order in demoOrders" :key="order.id" class="overflow-hidden rounded-lg border border-line bg-white">
+    <p v-if="filteredOrders.length === 0" class="mt-4 rounded-lg border border-line bg-white p-5 text-sm text-muted">
+      沒有符合條件的示範訂單。
+    </p>
+    <ul v-else class="mt-4 space-y-3">
+      <li v-for="order in filteredOrders" :key="order.id" class="overflow-hidden rounded-lg border border-line bg-white">
         <button
           type="button"
           class="group grid w-full cursor-pointer grid-cols-2 items-center gap-4 p-5 text-left transition-colors hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:grid-cols-[1.2fr_1.2fr_1fr_auto]"

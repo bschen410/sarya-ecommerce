@@ -88,7 +88,6 @@ function logout() {
       </nav>
 
       <section>
-        <h2 class="text-xl font-bold">訂單查詢</h2>
         <AccountOrderList />
       </section>
     </div>
