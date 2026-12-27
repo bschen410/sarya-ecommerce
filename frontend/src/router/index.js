@@ -16,6 +16,9 @@ const adminChildren = adminMenu.flatMap((group) =>
 )
 
 export const routes = [
+  // 登入與註冊共用同一個元件，版面不含商城的頁首頁尾
+  { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { title: '登入', guestOnly: true } },
+  { path: '/register', name: 'register', component: () => import('@/views/LoginView.vue'), meta: { title: '註冊', guestOnly: true } },
   {
     path: '/',
     component: StorefrontLayout,
@@ -30,7 +33,6 @@ export const routes = [
         component: () => import('@/views/AccountView.vue'),
         meta: { title: '會員中心', requiresAuth: true, roles: ['customer'] },
       },
-      { path: 'login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { title: '登入' } },
       { path: 'forbidden', name: 'forbidden', component: () => import('@/views/ForbiddenView.vue'), meta: { title: '沒有權限' } },
       { path: ':pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue'), meta: { title: '找不到頁面' } },
     ],
@@ -43,17 +45,30 @@ export const routes = [
   },
 ]
 
+const hasRequiredRoles = (to, auth) => to.matched.every((r) => auth.hasAnyRole(r.meta.roles))
+
+// 後台人員到後台首頁，會員到商城首頁
+const defaultPage = (auth) => ({ name: auth.isStaff ? 'admin-dashboard' : 'home' })
+
+// 登入後的去處：回到原本要去的頁面；沒有指定、不是站內路徑或角色不符時用預設頁
+export function afterLoginTarget(router, redirect) {
+  const auth = useAuthStore()
+  if (typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')) {
+    const to = router.resolve(redirect)
+    if (!to.meta.guestOnly && hasRequiredRoles(to, auth)) return redirect
+  }
+  return defaultPage(auth)
+}
+
 // 路由守衛：未登入導向登入頁，角色不符導向 forbidden（WMBS-N-503）
 export function authGuard(to) {
   const auth = useAuthStore()
+  const expired = auth.logoutIfExpired()
   if (to.matched.some((r) => r.meta.requiresAuth) && !auth.isLoggedIn) {
-    return { name: 'login', query: { redirect: to.fullPath } }
+    return { name: 'login', query: { redirect: to.fullPath, ...(expired && { expired: '1' }) } }
   }
-  for (const record of to.matched) {
-    if (record.meta.roles && !auth.hasAnyRole(record.meta.roles)) {
-      return { name: 'forbidden' }
-    }
-  }
+  if (to.meta.guestOnly && auth.isLoggedIn) return defaultPage(auth)
+  if (!hasRequiredRoles(to, auth)) return { name: 'forbidden' }
   return true
 }
 
