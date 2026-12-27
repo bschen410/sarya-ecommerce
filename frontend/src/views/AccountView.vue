@@ -73,18 +73,17 @@ function logout() {
               訂單查詢
             </span>
           </li>
-          <li v-for="section in unavailableSections" :key="section">
+          <li v-for="section in unavailableSections" :key="section" :class="{ 'border-t border-line pt-2': section === '我的估價單' }">
             <button type="button" disabled class="w-full cursor-not-allowed rounded-lg px-4 py-3 text-left text-muted">
               {{ section }}
             </button>
           </li>
           <li>
-            <button type="button" class="w-full rounded-lg px-4 py-3 text-left hover:bg-white" @click="logout">
+            <button type="button" class="w-full rounded-lg px-4 py-3 text-left font-normal text-muted hover:bg-white" @click="logout">
               登出
             </button>
           </li>
         </ul>
-        <p class="px-4 pt-2 text-xs text-muted">其他功能尚未開放</p>
       </nav>
 
       <section>
