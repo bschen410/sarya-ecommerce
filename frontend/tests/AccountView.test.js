@@ -18,12 +18,36 @@ describe('會員中心選單', () => {
     auth.setSession('demo-token', { name: '測試會員', roles: ['customer'] })
     const router = createAppRouter(createMemoryHistory())
     await router.push('/account')
-    const wrapper = mount(AccountView, { global: { plugins: [router] } })
+    const wrapper = mount(AccountView, { attachTo: document.body, global: { plugins: [router] } })
 
     await wrapper.findAll('button').find((button) => button.text() === '登出').trigger('click')
 
     expect(auth.isLoggedIn).toBe(false)
     expect(localStorage.getItem('sarya.auth')).toBeNull()
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'))
+    wrapper.unmount()
+  })
+
+  it('可展開與收合示範訂單明細', async () => {
+    const router = createAppRouter(createMemoryHistory())
+    const wrapper = mount(AccountView, { attachTo: document.body, global: { plugins: [router] } })
+    const first = wrapper.get('button[aria-controls="order-details-SY20261128-0042"]')
+    const second = wrapper.get('button[aria-controls="order-details-SY20261115-0017"]')
+    const firstDetails = wrapper.get('#order-details-SY20261128-0042')
+    const secondDetails = wrapper.get('#order-details-SY20261115-0017')
+
+    expect(first.attributes('aria-expanded')).toBe('true')
+    expect(firstDetails.isVisible()).toBe(true)
+    expect(secondDetails.isVisible()).toBe(false)
+
+    await second.trigger('click')
+    expect(firstDetails.isVisible()).toBe(false)
+    expect(second.attributes('aria-expanded')).toBe('true')
+    expect(secondDetails.isVisible()).toBe(true)
+
+    await second.trigger('click')
+    expect(second.attributes('aria-expanded')).toBe('false')
+    expect(secondDetails.isVisible()).toBe(false)
+    wrapper.unmount()
   })
 })

@@ -1,6 +1,7 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import AccountOrderList from '@/components/AccountOrderList.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -88,7 +89,7 @@ function logout() {
 
       <section>
         <h2 class="text-xl font-bold">訂單查詢</h2>
-        <p class="mt-4 text-sm text-muted">訂單查詢功能尚未開放。</p>
+        <AccountOrderList />
       </section>
     </div>
   </section>
