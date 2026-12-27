@@ -49,5 +49,16 @@ services:
       timeout: 6s
       retries: 10
 
+  # Nginx：前端靜態檔 + /api 反向代理
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+        # 後端重建後 IP 會變，Nginx 要跟著重啟才會重新解析
+        restart: true
+
 volumes:
   db-data:
