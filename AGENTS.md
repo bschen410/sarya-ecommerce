@@ -21,14 +21,24 @@
 
 ## 目前狀態與目錄結構
 
-資料庫層已完成；前端骨架已建立（`frontend/`），後端尚未建立。
+資料庫、Docker 部署、後端骨架與 `GET /api/categories` 已完成；前端商品資料仍使用 `src/mocks`。
 
 ```
-backend/db/
-  migrations/
+docker-compose.yml        # db（PostgreSQL）、backend（Express）、web（Nginx + 前端靜態檔）
+.env.example              # 所有可調整的設定；複製為 .env 使用，.env 不可 commit
+backend/                  # Node.js 24 + Express 5（ES modules）
+  src/app.js              # Express app，在此掛上各路由
+  src/server.js           # 啟動與關閉
+  src/config.js           # 讀取環境變數
+  src/db.js               # PostgreSQL 連線池
+  src/errors.js           # HttpError
+  src/middleware/         # 統一錯誤處理
+  src/routes/             # 每個資源一個檔案，範本：categories.js
+  tests/                  # Vitest + Supertest，範本：categories.test.js
+  db/migrations/
     001_schema.sql        # 所有資料表（依 SRS Section 4）
     002_rules_views.sql   # 商業規則 trigger 與 view
-  seed.sql                # 示範資料（WMBS-N-802）
+  db/seed.sql             # 示範資料（WMBS-N-802）
 frontend/                 # Vue 3 + Vite + Vue Router + Pinia + Tailwind CSS v4
   src/api/client.js       # API client：自動帶 JWT、401 時登出並導回登入頁
   src/stores/             # Pinia：auth（token/角色）、cart、catalog（分類樹）
@@ -38,10 +48,11 @@ frontend/                 # Vue 3 + Vite + Vue Router + Pinia + Tailwind CSS v4
   src/assets/main.css     # Tailwind 入口；主題變數以 @theme 定義
   src/utils/              # 共用純函式（不依賴 Vue），例如 price.js 的折數計算
   tests/                  # Vitest
+  nginx.conf              # 靜態檔、Vue Router fallback、/api 反向代理
 docs/srs/Team7_Phase2.pdf
 ```
 
-### 規劃中的技術棧（SRS 2.6 / 2.7，新增程式碼時須遵守）
+### 技術棧（SRS 2.6 / 2.7，新增程式碼時須遵守）
 
 - 後端：Node.js 24 LTS + Express 5，RESTful API，掛在 `/api` 下
 - 資料庫：PostgreSQL 18（透過資料庫驅動程式直接存取，SQL 一律參數化）
@@ -50,8 +61,37 @@ docs/srs/Team7_Phase2.pdf
 - Docker Compose 一次建起 Nginx、前端、後端、PostgreSQL（WMBS-N-801）
 - 驗證：JWT，有效期限 2 小時；密碼以 bcrypt 雜湊
 
-建立新目錄時請沿用 `backend/`，前端放 `frontend/`。在專案還沒有對應設定檔之前，不要假設
-`npm` script、`docker compose` 指令已經存在；請先檢查，必要時建立並同步更新本檔。
+後端程式放 `backend/`，前端放 `frontend/`。新增 script 或設定檔時同步更新本檔。
+
+## 啟動
+
+```bash
+docker compose up --build       # 全部服務，http://localhost:8080
+docker compose up -d db         # 只啟動資料庫（後端在本機開發、跑後端測試時）
+docker compose down -v          # 刪除資料庫資料，下次啟動重新執行 migration + seed
+```
+
+所有設定都有預設值，沒有 `.env` 也能啟動。啟動順序為 db → backend → web，前一個健康檢查通過才啟動下一個。
+
+## 後端
+
+```bash
+cd backend
+npm install
+npm run dev     # http://localhost:3000/api，存檔自動重啟（需先停掉 backend container）
+npm test        # 需要 db container；自動重建 sarya_test，不影響開發資料
+```
+
+新增一支 API（參考 `src/routes/categories.js`）：
+
+1. 在 `src/routes/` 建立路由檔，在 `src/app.js` 以 `/api/...` 掛上。
+2. 查詢用 `pool.query('... WHERE x = $1', [x])`；交易用 `pool.connect()` 取得同一條連線，最後要 `release()`。
+3. 在 `tests/` 加上測試。
+
+- 錯誤直接 `throw new HttpError(404, '找不到商品')`，不需要 try/catch（Express 5 會處理 async 錯誤）。
+  回應格式固定為 `{ message }`；資料庫 trigger 的 `P0001` 會自動轉成 409 `{ code: 'BR-xxx', message }`。
+- `pg` 會把 `DECIMAL`（金額）與 `COUNT(*)`（bigint）以字串回傳，回應前要自行轉成數字。
+- `GET /api/health`：資料庫正常回 200，無法連線回 503；Docker 以此判斷後端是否就緒。
 
 ## 前端
 
@@ -70,12 +110,14 @@ npm run build   # 輸出 dist/，正式環境由 Nginx 提供
 - 目前前端假設的 API 介面（後端實作時須對齊或回頭修改前端）：
   - `POST /api/auth/login` `{ loginid, password }` → `{ token, user: { user_id, loginid, name, roles } }`，
     `roles` 取自 `v_user_roles`（`customer` / `sales` / `warehouse` / `admin`）
-  - `GET /api/categories` → `category` 表列陣列（`code, name, parent_code, sort_order`）
+  - `GET /api/categories` → `category` 表列陣列（`code, name, parent_code, sort_order`）——已實作
   - Token 失效時回 `401`；錯誤回應 body 帶 `message`
 
 ## 資料庫
 
-### 手動建庫
+### 建庫
+
+使用 Docker 時會在首次啟動自動建庫（見「啟動」）。不使用 Docker 時手動執行：
 
 ```bash
 createdb sarya
@@ -92,6 +134,8 @@ psql -d sarya -v ON_ERROR_STOP=1 -f backend/db/seed.sql
 - 檔名 `NNN_描述.sql`，三位數流水號遞增，依序執行（WMBS-N-803）。
 - **不要修改已提交的 migration**；結構變更請新增下一號檔案（例如 `003_xxx.sql`）。
   例外：在第一版正式交付前，若團隊明確要求整理 schema，可直接改 001/002，並一併更新 `seed.sql`。
+- 新增 migration 時，在 `docker-compose.yml` 的 `db.volumes` 加一行掛載；資料庫 container 只在資料為空時執行 SQL，
+  組員更新後需 `docker compose down -v` 重新建庫。
 - schema 變更後須確認 `seed.sql` 仍能在全新資料庫上完整執行。
 - seed 用明確 ID 插入後，要用 `setval(...)` 校正 sequence（參考現有寫法）。
 
@@ -104,7 +148,7 @@ psql -d sarya -v ON_ERROR_STOP=1 -f backend/db/seed.sql
 - SRS Section 4 沒有、但 2.3/2.4 需要而補上的表或欄位，以註解 `-- [EXT]` 標註並註明來源需求編號。
 - 實作某條商業規則的 constraint / trigger，旁邊用註解標上 `BR-xxx`。
 - Trigger 違反規則時 `RAISE EXCEPTION 'BR-xxx: 中文說明' USING ERRCODE = 'P0001'`；
-  後端可依 `P0001` 與 `BR-xxx` 前綴轉成 4xx 錯誤回應。
+  後端會依 `P0001` 與 `BR-xxx` 前綴轉成 409 錯誤回應。
 - 資料表須維持 3NF（WMBS-N-406）。訂單明細的 `product_name`、`unit_price` 是刻意保存的下單快照（BR-011），不是冗餘。
 
 ### 重要的既有設計
@@ -142,7 +186,7 @@ SRS 2.7.3 要求的測試（建立後端時一併撰寫）：
 - 商業規則測試：庫存不可為負、特價期間不可重疊、折扣與總額計算、訂單狀態轉換
 - 併發測試：多位使用者同時購買最後一件商品，只能有一筆成功
 
-修改 SQL 後至少要在全新資料庫上跑完 migration + seed 無錯誤。
+修改 SQL 後至少要在全新資料庫上跑完 migration + seed 無錯誤；後端的 `npm test` 每次都會這樣做。
 
 ## 協作慣例
 
