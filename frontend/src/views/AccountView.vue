@@ -49,7 +49,7 @@ function logout() {
           <div class="rounded-xl bg-page px-4 py-4">
             <dt class="text-xs text-muted">進行中訂單</dt>
             <dd>
-              <span class="mt-1 block text-2xl font-bold">1</span>
+              <span class="mt-1 block text-2xl font-bold">2</span>
               <span class="mt-1 block text-xs text-muted">出貨中 1 筆</span>
             </dd>
           </div>

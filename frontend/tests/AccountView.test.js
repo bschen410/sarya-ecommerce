@@ -61,20 +61,20 @@ describe('會員中心選單', () => {
       .map((button) => button.attributes('aria-controls'))
 
     expect(filterButton('全部').attributes('aria-pressed')).toBe('true')
-    expect(orderIds()).toHaveLength(3)
+    expect(orderIds()).toHaveLength(4)
 
-    for (const [label, id] of [
-      ['進行中', 'SY20261128-0042'],
-      ['已結案', 'SY20261115-0017'],
-      ['已取消', 'SY20261102-0008'],
+    for (const [label, ids] of [
+      ['進行中', ['SY20261128-0042', 'SY20261127-0031']],
+      ['已結案', ['SY20261115-0017']],
+      ['已取消', ['SY20261102-0008']],
     ]) {
       await filterButton(label).trigger('click')
       expect(filterButton(label).attributes('aria-pressed')).toBe('true')
-      expect(orderIds()).toEqual([`order-details-${id}`])
+      expect(orderIds()).toEqual(ids.map((id) => `order-details-${id}`))
     }
 
     await filterButton('全部').trigger('click')
-    expect(orderIds()).toHaveLength(3)
+    expect(orderIds()).toHaveLength(4)
     wrapper.unmount()
   })
 
@@ -109,9 +109,36 @@ describe('會員中心選單', () => {
       expect(wrapper.findAll('button[aria-controls^="order-details-"]')
         .map((button) => button.attributes('aria-controls'))).toEqual([
         'order-details-SY20261128-0042',
+        'order-details-SY20261127-0031',
         'order-details-received-demo',
         'order-details-processing-demo',
       ])
+      wrapper.unmount()
+    } finally {
+      demoOrders.splice(originalLength)
+    }
+  })
+
+  it('已接單及處理中顯示取消訂單，其餘狀態顯示再買一次', () => {
+    const originalLength = demoOrders.length
+    demoOrders.push(
+      { ...demoOrders[0], id: 'received-demo', status: '已接單' },
+      { ...demoOrders[0], id: 'processing-demo', status: '處理中' },
+    )
+    try {
+      const router = createAppRouter(createMemoryHistory())
+      const wrapper = mount(AccountView, { global: { plugins: [router] } })
+
+      for (const id of ['SY20261127-0031', 'received-demo', 'processing-demo']) {
+        const button = wrapper.get(`#order-details-${id} button`)
+        expect(button.text()).toBe('取消訂單')
+        expect(button.attributes()).toHaveProperty('disabled')
+      }
+      for (const order of demoOrders.slice(0, originalLength).filter((order) => order.status !== '已接單')) {
+        const button = wrapper.get(`#order-details-${order.id} button`)
+        expect(button.text()).toBe('再買一次')
+        expect(button.attributes()).toHaveProperty('disabled')
+      }
       wrapper.unmount()
     } finally {
       demoOrders.splice(originalLength)

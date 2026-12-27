@@ -2,9 +2,10 @@
 import { computed, ref } from 'vue'
 import { demoOrders } from '@/mocks/orders'
 
+const cancellableStatuses = ['已接單', '處理中']
 const filters = [
   { label: '全部', statuses: null },
-  { label: '進行中', statuses: ['已接單', '處理中', '出貨中'] },
+  { label: '進行中', statuses: [...cancellableStatuses, '出貨中'] },
   { label: '已結案', statuses: ['已結案'] },
   { label: '已取消', statuses: ['已取消'] },
 ]
@@ -120,7 +121,7 @@ function toggleOrder(id) {
           </div>
           <div class="mt-5 flex items-center justify-end gap-3">
             <button type="button" disabled class="cursor-not-allowed rounded-md border border-line-strong px-3 py-1.5 text-xs font-medium text-ink">
-              再買一次
+              {{ cancellableStatuses.includes(order.status) ? '取消訂單' : '再買一次' }}
             </button>
           </div>
         </div>

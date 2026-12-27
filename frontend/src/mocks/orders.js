@@ -18,6 +18,21 @@ export const demoOrders = [
     ],
   },
   {
+    id: 'SY20261127-0031',
+    date: '2026-11-27 10:30',
+    status: '已接單',
+    total: 4290,
+    delivery: '宅配到府',
+    payment: '信用卡',
+    items: [{ name: 'Seasonic FOCUS GX-850 ATX3.1 全模組電源供應器', quantity: 1, price: 4290 }],
+    stages: [
+      { name: '已接單', date: '11/27 10:30', completed: true },
+      { name: '處理中', date: '—', completed: false },
+      { name: '出貨中', date: '—', completed: false },
+      { name: '已結案', date: '—', completed: false },
+    ],
+  },
+  {
     id: 'SY20261115-0017',
     date: '2026-11-15 13:05',
     status: '已結案',
