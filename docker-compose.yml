@@ -29,5 +29,25 @@ services:
       timeout: 3s
       retries: 20
 
+  backend:
+    build: ./backend
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-sarya}
+      POSTGRES_USER: ${POSTGRES_USER:-sarya}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sarya_dev}
+    ports:
+      # 給前端開發伺服器（npm run dev）代理用；正式流量走 web
+      - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 6s
+      retries: 10
+
 volumes:
   db-data:
