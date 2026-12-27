@@ -144,4 +144,58 @@ describe('會員中心選單', () => {
       demoOrders.splice(originalLength)
     }
   })
+
+  it('顯示示範訂單的小計、沙幣、運費、稅額與總額', () => {
+    const router = createAppRouter(createMemoryHistory())
+    const wrapper = mount(AccountView, { global: { plugins: [router] } })
+    const details = wrapper.get('#order-details-SY20261128-0042')
+
+    expect(details.text()).toContain('小計 NT$30,681')
+    expect(details.text()).toContain('沙幣 NT$-200')
+    expect(details.text()).toContain('運費 NT$0')
+    expect(details.text()).toContain('稅額 NT$1,524.05')
+    expect(details.text()).toContain('總額 NT$32,005.05')
+    expect(wrapper.get('button[aria-controls="order-details-SY20261128-0042"]').text()).toContain('NT$32,005.05')
+    wrapper.unmount()
+  })
+
+  it('有折扣與運費時顯示其金額，沒有使用沙幣時顯示零', () => {
+    const originalLength = demoOrders.length
+    demoOrders.push({
+      ...demoOrders[0],
+      id: 'shipping-demo',
+      subtotal: 1000,
+      discount: 100,
+      coinUsed: 0,
+      shippingFee: 100,
+      tax: 45,
+      total: 1045,
+      items: [{ name: '示範商品', quantity: 1, price: 1000 }],
+    })
+    try {
+      const router = createAppRouter(createMemoryHistory())
+      const wrapper = mount(AccountView, { global: { plugins: [router] } })
+      const details = wrapper.get('#order-details-shipping-demo')
+
+      expect(details.text()).toContain('折扣 NT$-100')
+      expect(details.text()).toContain('沙幣 NT$0')
+      expect(details.text()).toContain('運費 NT$100')
+      expect(details.text()).toContain('稅額 NT$45')
+      expect(details.text()).toContain('總額 NT$1,045')
+      wrapper.unmount()
+    } finally {
+      demoOrders.splice(originalLength)
+    }
+  })
+
+  it('示範訂單金額符合扣除沙幣後計稅及總額公式', () => {
+    for (const order of demoOrders) {
+      const itemSubtotal = order.items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+      const taxableAmount = order.subtotal - order.discount - order.coinUsed
+      expect(order.subtotal).toBe(itemSubtotal)
+      expect(Math.round(order.tax * 100)).toBe(Math.round(taxableAmount * 5))
+      expect(Math.round(order.total * 100))
+        .toBe(Math.round((taxableAmount + order.shippingFee + order.tax) * 100))
+    }
+  })
 })

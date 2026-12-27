@@ -15,7 +15,10 @@ const filteredOrders = computed(() => {
   return statuses ? demoOrders.filter((order) => statuses.includes(order.status)) : demoOrders
 })
 const expandedOrderId = ref(demoOrders[0].id)
-const money = (amount) => `NT$${amount.toLocaleString('zh-TW')}`
+const money = (amount) => `NT$${amount.toLocaleString('zh-TW', {
+  minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+  maximumFractionDigits: 2,
+})}`
 
 function toggleOrder(id) {
   expandedOrderId.value = expandedOrderId.value === id ? null : id
@@ -114,10 +117,14 @@ function toggleOrder(id) {
               <p>配送：{{ order.delivery }}</p>
               <p>付款：{{ order.payment }}</p>
             </div>
-            <div class="text-right">
-              <p class="text-sm font-bold text-ink">總額 {{ money(order.total) }}</p>
-              <p class="mt-1">優惠與費用明細尚未提供</p>
-            </div>
+            <dl class="ml-auto w-[200px] max-w-full space-y-1.5 text-left tabular-nums">
+              <div class="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-4"><dt>小計 </dt><dd>{{ money(order.subtotal) }}</dd></div>
+              <div v-if="order.discount > 0" class="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-4"><dt>折扣 </dt><dd class="text-[#356b47]">{{ money(-order.discount) }}</dd></div>
+              <div class="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-4"><dt>沙幣 </dt><dd :class="{ 'text-[#356b47]': order.coinUsed > 0 }">{{ money(order.coinUsed ? -order.coinUsed : 0) }}</dd></div>
+              <div class="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-4"><dt>運費 </dt><dd>{{ money(order.shippingFee) }}</dd></div>
+              <div class="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-4"><dt>稅額 </dt><dd>{{ money(order.tax) }}</dd></div>
+              <div class="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-4 pt-1 text-sm font-bold text-ink"><dt>總額 </dt><dd>{{ money(order.total) }}</dd></div>
+            </dl>
           </div>
           <div class="mt-5 flex items-center justify-end gap-3">
             <button type="button" disabled class="cursor-not-allowed rounded-md border border-line-strong px-3 py-1.5 text-xs font-medium text-ink">
