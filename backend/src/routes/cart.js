@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { findIssue, lockCart } from '../cart.js'
 import { pool, withTransaction } from '../db.js'
 import { HttpError } from '../errors.js'
 import { requireRole } from '../middleware/auth.js'
@@ -9,13 +10,6 @@ import { MAX_INT, parseId, PRODUCT_COLUMNS, PRODUCT_FROM, toProduct } from '../p
 // 新增、修改、移除後都回傳整台購物車，前端不必再查一次。
 export const cartRouter = Router()
 cartRouter.use(requireRole('customer'))
-
-// 不能結帳的原因；null 表示可以購買
-function findIssue({ status, quantity, max_qty }) {
-  if (status !== 'on_shelf') return 'off_shelf'
-  if (max_qty === 0) return 'out_of_stock'
-  return quantity > max_qty ? 'insufficient_stock' : null
-}
 
 async function getCart(customerId) {
   const [items, discounts] = await Promise.all([
@@ -51,12 +45,6 @@ async function getCart(customerId) {
 function parseQuantity(value) {
   if (!Number.isInteger(value) || value < 1 || value > MAX_INT) throw new HttpError(400, '數量必須是正整數')
   return value
-}
-
-// 鎖定自己的購物車：同一會員同時送出的修改、結帳會依序執行，累加數量不會互相覆蓋
-async function lockCart(client, customerId) {
-  const { rows } = await client.query('SELECT cart_id FROM cart WHERE customer_id = $1 FOR UPDATE', [customerId])
-  return rows[0].cart_id
 }
 
 // 這裡只檢查、不保留庫存，下單時才預扣（OMS-F-001）

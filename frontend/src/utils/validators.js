@@ -1,4 +1,5 @@
-// 註冊表單的欄位驗證（AMS-F-001）。後端 backend/src/routes/auth.js 有相同規則，修改時要一起改。
+// 表單的欄位驗證：註冊（AMS-F-001）、收件地址、信用卡。
+// 後端 backend/src/validation.js 與 routes/auth.js 有相同規則，修改時要一起改；信用卡只在前端檢查。
 // 每個函式回傳錯誤訊息，通過時回傳空字串。
 const match = (pattern, message) => (value) => (pattern.test(value.trim()) ? '' : message)
 
@@ -17,6 +18,24 @@ const rules = {
 export function passwordStrength(password) {
   return [password.length >= 8, /[a-z]/.test(password) && /[A-Z]/.test(password), /\d/.test(password)].filter(Boolean)
     .length
+}
+
+export const validateAddress = (form) => ({
+  recipient: rules.name(form.recipient),
+  recv_phone: rules.phone(form.recv_phone),
+  zip_code: rules.zip_code(form.zip_code),
+  detail: rules.address(form.detail),
+})
+
+// 模擬付款，只檢查格式；有效期限到當月最後一天為止
+export function validateCard({ number, expiry, cvc }, now = new Date()) {
+  const [, month, year] = /^(0[1-9]|1[0-2])\s*\/\s*(\d{2})$/.exec(expiry.trim()) ?? []
+  const expired = month && new Date(2000 + Number(year), Number(month), 1) <= now
+  return {
+    number: /^\d{16}$/.test(number.replace(/[\s-]/g, '')) ? '' : '卡號須為 16 碼數字',
+    expiry: !month ? '格式為 MM / YY' : expired ? '卡片已過期' : '',
+    cvc: /^\d{3}$/.test(cvc) ? '' : '安全碼為 3 碼數字',
+  }
 }
 
 export function validateRegistration(form) {

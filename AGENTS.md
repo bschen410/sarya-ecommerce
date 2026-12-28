@@ -21,7 +21,8 @@
 
 ## 目前狀態與目錄結構
 
-資料庫、Docker 部署、後端骨架、`GET /api/categories`、登入 / 註冊 / 角色權限、商品列表與詳細、購物車（API 與前端）已完成。
+資料庫、Docker 部署、後端骨架、`GET /api/categories`、登入 / 註冊 / 角色權限、商品列表與詳細、購物車、結帳與建立訂單（API 與前端）已完成。
+訂單列表、取消、狀態更新、出貨與沙幣回饋尚未實作。
 
 ```
 docker-compose.yml        # db（PostgreSQL）、backend（Express）、web（Nginx + 前端靜態檔）
@@ -34,7 +35,11 @@ backend/                  # Node.js 24 + Express 5（ES modules）
   src/errors.js           # HttpError
   src/users.js            # 使用者與角色查詢（登入、JWT 驗證共用）
   src/pricing.js          # 特價與可購買數量的 SQL 片段（商品、購物車、結帳共用）
-  src/products.js         # 商品欄位查詢與回應格式（商品、購物車共用）
+  src/products.js         # 商品欄位查詢與回應格式（商品、購物車、結帳共用）
+  src/cart.js             # 購物車鎖定與可否購買的判斷（購物車、結帳共用）
+  src/checkout.js         # 結帳金額計算 quote()（試算與下單共用）
+  src/inventory.js        # 倉庫分配與預扣庫存 reserveStock()
+  src/validation.js       # 姓名、電話、地址格式（註冊、收件地址共用）
   src/middleware/         # 統一錯誤處理、auth.js（requireAuth / requireRole）
   src/routes/             # 每個資源一個檔案，範本：categories.js
   tests/                  # Vitest + Supertest，範本：categories.test.js
@@ -46,6 +51,7 @@ frontend/                 # Vue 3 + Vite + Vue Router + Pinia + Tailwind CSS v4
   src/api/client.js       # API client：自動帶 JWT、401 時登出並導回登入頁
   src/api/products.js     # 商品 API；資料庫欄位名在此轉成元件用的名稱
   src/api/cart.js         # 購物車 API
+  src/api/checkout.js     # 收件地址、試算、訂單 API
   src/stores/             # Pinia：auth（token/角色）、cart、catalog（分類樹）
   src/router/index.js     # 路由與角色守衛（meta.requiresAuth / meta.roles）
   src/config/adminMenu.js # 後台側邊選單與各頁可見角色（路由由此產生）
@@ -170,7 +176,35 @@ router.get('/', requireRole('sales'), handler)               // 指定角色，�
 - `items` 為商品欄位加上 `quantity`、`issue`。`issue` 是不能結帳的原因：`off_shelf`、`out_of_stock`、
   `insufficient_stock`，可以購買時為 `null`。
 - `discounts` 是進行中的免運與季節折扣（`{ code, type, description, threshold, rate }`），供門檻提示使用。
-- 加入購物車不會保留庫存，下單時才預扣。修改購物車與下單都要先鎖定 `cart` 那一列（`FOR UPDATE`）。
+- 加入購物車不會保留庫存，下單時才預扣。修改購物車與下單都要先用 `lockCart()` 鎖定 `cart` 那一列（`FOR UPDATE`）。
+
+### 結帳與訂單（OMS-F-001、PLS-F-001～004、DPS-F-004、SCS-F-004～005）
+
+全部限會員，且只能使用自己的購物車、地址與訂單。
+
+| API | 說明 |
+|---|---|
+| `GET /api/addresses` | 自己的收件地址，第一筆是註冊時填的 |
+| `POST /api/addresses` `{ recipient, recv_phone, zip_code, detail }` | 201 新地址；修改與刪除尚未實作 |
+| `POST /api/checkout/preview` `{ productids, ship_method, coin_used, discount_code }` | 試算金額，不寫入資料 |
+| `POST /api/orders` 同上，另加 `{ address_id, payment_method, expected_total }` | 201 訂單內容；`expected_total` 填試算的 `total` |
+| `GET /api/orders/:id` | 單一訂單；別人的訂單與不存在都回 404 |
+
+- 前端只傳要結帳的商品編號，數量讀購物車、價格讀資料庫。格式錯誤 400；庫存不足、金額已變更、折扣碼或沙幣不符條件 409。
+- **金額只在 `src/checkout.js` 計算**，試算與下單都呼叫 `quote()`，不要另外寫算法：
+  1. `items_total` = 特價後小計；季節折扣的門檻以此判斷，符合的全部自動套用，多個時依序連乘。
+  2. `goods_total` = 再扣季節折扣；免運門檻與稅額（5%）以此計算，**沙幣不先扣除**。
+  3. `total` = `goods_total` − 沙幣 + 運費 + 稅額。季節折扣與稅額四捨五入到元。
+- SRS 未定義、團隊決定的規則：基本運費宅配 100、超商取貨 60；沙幣上限為餘額與 `goods_total` 較小者；
+  折扣碼只檢查是否有效，因為符合條件的折扣已自動套用，不會多折一次。
+- 買一送一為買 N 送 N：贈品也預扣庫存，另寫一列 `unit_price`、`item_subtotal` 為 0 的 `order_item`。
+- `order_item.unit_price` 存原價、`item_subtotal` 存特價後小計；`orders.subtotal` 為原價合計，`discount_amt` 為特價加季節折扣。
+- 下單在同一個交易內完成，鎖定順序固定為 `cart` → `customer` → `inventory`（依 `productid, storeid`）。
+  **之後取消訂單、出貨、沙幣回饋等會動到這些表的功能也要照同樣順序鎖定**，否則會 deadlock。
+- 倉庫分配：整張訂單單一倉庫 → 單項商品單一倉庫 → 拆倉。拆倉時同一商品有多列 `order_item`，各自記錄 `reserved_storeid`；
+  取消或出貨時要逐列處理。預扣只改 `reserved_qty`，不寫 `wh_log`。
+- 付款為模擬：信用卡直接為 `paid`；ATM 產生虛擬帳號、狀態 `pending`。卡號、有效期限、安全碼只在前端檢查格式，
+  不可傳到後端、寫入資料庫或 log。
 
 ## 前端
 
@@ -196,6 +230,7 @@ npm run build   # 輸出 dist/，正式環境由 Nginx 提供
   - `GET /api/categories` → `category` 表列陣列（`code, name, parent_code, sort_order`）——已實作
   - `/api/products`——已實作，見「商品」
   - `/api/cart`——已實作，見「購物車」
+  - `/api/addresses`、`/api/checkout/preview`、`/api/orders`——已實作，見「結帳與訂單」
   - Token 失效時回 `401`；錯誤回應 body 帶 `message`
 
 ## 資料庫

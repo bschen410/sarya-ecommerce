@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { errorMessage } from '@/api/client'
 import { fetchProducts } from '@/api/products'
 import { useCartStore } from '@/stores/cart'
@@ -9,6 +10,7 @@ import CheckoutSteps from '@/components/CheckoutSteps.vue'
 import ProductCard from '@/components/ProductCard.vue'
 import ProductThumb from '@/components/ProductThumb.vue'
 
+const router = useRouter()
 const cart = useCartStore()
 cart.load() // 每次進入都重新取得最新價格與庫存
 
@@ -65,6 +67,9 @@ const removeItem = (item) => change(async () => {
   await cart.removeItem(item.productid)
   select([item.productid], true) // 之後再加入時恢復預設的勾選
 })
+
+const checkout = () =>
+  router.push({ name: 'checkout', query: { items: selectedItems.value.map((item) => item.productid).join(',') } })
 
 // 常一起買：購物車還沒有的零組件，每個分類挑最新的一項。只是輔助資訊，載入失敗時不顯示
 const components = ref([])
@@ -162,8 +167,8 @@ const recommendations = computed(() => {
             <dt>預估商品金額</dt><dd class="text-xl">{{ money(subtotal) }}</dd>
           </div>
         </dl>
-        <button type="button" disabled class="mt-5 w-full cursor-not-allowed rounded bg-[#526675] px-4 py-3 text-sm font-medium text-white opacity-70">前往結帳</button>
-        <p class="mt-3 text-xs leading-5 text-gray-400">結帳功能尚未開放。加入購物車不會保留庫存，價格與優惠以結帳時為準。</p>
+        <button type="button" :disabled="cart.busy || !selectedItems.length" class="mt-5 w-full cursor-pointer rounded bg-primary px-4 py-3 text-sm font-medium text-white hover:bg-ink disabled:cursor-not-allowed disabled:opacity-50" @click="checkout">前往結帳</button>
+        <p class="mt-3 text-xs leading-5 text-gray-400">加入購物車不會保留庫存，價格與優惠以結帳時為準。</p>
       </aside>
     </div>
 
