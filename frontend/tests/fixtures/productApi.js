@@ -9,7 +9,7 @@ export const categoryRows = [
 ]
 
 const row = (fields) => ({
-  image: null, sale_price: null, promotion: null, warranty_months: 36, sn_required: true, ...fields,
+  image: null, sale_price: null, promotion: null, warranty_months: 36, sn_required: true, max_qty: fields.available_qty, ...fields,
 })
 const gpuSale = { code: 'SPCGPU88', method: 'rate', description: '顯示卡限時特價 88 折', end_date: '2027-01-16' }
 
@@ -19,7 +19,7 @@ export const productRows = [
   row({ productid: 13, brand: 'MSI', name: 'MSI GeForce RTX 5060 Ti VENTUS 2X 16G OC 顯示卡', model: 'RTX 5060 Ti 16G VENTUS 2X OC', category: 'gpu', price: 15490, available_qty: 14 }),
   row({ productid: 14, brand: 'GIGABYTE', name: 'GIGABYTE Radeon RX 9070 XT GAMING OC 16G 顯示卡', model: 'GV-R9070XTGAMING OC-16GD', category: 'gpu', price: 22990, sale_price: 20231, promotion: gpuSale, available_qty: 13 }),
   row({ productid: 15, brand: 'ASUS', name: 'ASUS DUAL GeForce RTX 4060 O8G 顯示卡', model: 'DUAL-RTX4060-O8G', category: 'gpu', price: 9990, available_qty: 12 }),
-  row({ productid: 29, brand: 'Lian Li', name: 'Lian Li UNI FAN SL120 V2 ARGB 風扇 3入組', model: 'UF-SLV2-3B', category: 'fan', price: 2590, promotion: { code: 'SPCFANBOGO', method: 'bogo', description: 'ARGB 風扇買一送一', end_date: '2027-01-26' }, sn_required: false, available_qty: 40 }),
+  row({ productid: 29, brand: 'Lian Li', name: 'Lian Li UNI FAN SL120 V2 ARGB 風扇 3入組', model: 'UF-SLV2-3B', category: 'fan', price: 2590, promotion: { code: 'SPCFANBOGO', method: 'bogo', description: 'ARGB 風扇買一送一', end_date: '2027-01-26' }, sn_required: false, available_qty: 40, max_qty: 20 }),
   row({ productid: 31, brand: 'LG', name: 'LG UltraGear 27GR93U 27吋 4K 144Hz 電競螢幕', model: '27GR93U-B', category: 'monitor', price: 10990, available_qty: 0 }),
 ]
 

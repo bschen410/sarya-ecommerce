@@ -9,10 +9,11 @@ import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 import { useCatalogStore } from '@/stores/catalog'
 import { api, ApiError } from '@/api/client'
+import { mockCartApi } from './fixtures/cartApi'
 import { mockProductApi } from './fixtures/productApi'
 
 beforeEach(() => {
-  mockProductApi()
+  mockCartApi()
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -149,7 +150,9 @@ describe('商品詳情頁購買', () => {
     const wrapper = await mountAt('/products/12')
     await wrapper.findAll('button').find((b) => b.attributes('aria-label') === '增加數量').trigger('click')
     await buttonByText(wrapper, '加入購物車').trigger('click')
-    expect(useCartStore().items).toEqual([{ productid: 12, qty: 2 }])
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith('/cart/items', { productid: 12, quantity: 2 })
+    expect(useCartStore().qtyOf(12)).toBe(2)
     expect(wrapper.find('input').element.value).toBe('1')
     expect(wrapper.text()).toContain('已加入購物車')
   })
@@ -164,10 +167,27 @@ describe('商品詳情頁購買', () => {
 
   it('購物車已有全部可售數量時不能再加入', async () => {
     useAuthStore().setSession('token', { user_id: 1, name: 'test', roles: ['customer'] })
-    useCartStore().addItem(1, 3) // 商品 1 可售 3 件
+    mockCartApi({ 1: 3 }) // 商品 1 可售 3 件
     const wrapper = await mountAt('/products/1')
     expect(buttonByText(wrapper, '加入購物車').attributes('disabled')).toBeDefined()
     expect(wrapper.text()).toContain('購物車裡已有全部可售數量')
+  })
+
+  it('買一送一的數量上限為可售數量的一半', async () => {
+    const wrapper = await mountAt('/products/29') // 可售 40 件
+    await wrapper.find('input').setValue(99)
+    expect(wrapper.find('input').element.value).toBe('20')
+  })
+
+  it('加入失敗時顯示後端訊息，不顯示已加入', async () => {
+    useAuthStore().setSession('token', { user_id: 1, name: 'test', roles: ['customer'] })
+    const wrapper = await mountAt('/products/12')
+    api.post.mockRejectedValueOnce(new ApiError(409, '', { message: '超過可售數量，請減少購買數量' }))
+    await buttonByText(wrapper, '直接購買').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('超過可售數量，請減少購買數量')
+    expect(wrapper.text()).not.toContain('已加入購物車')
+    expect(wrapper.vm.$router.currentRoute.value.name).toBe('product-detail')
   })
 
   it.each([

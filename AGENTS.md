@@ -21,8 +21,7 @@
 
 ## 目前狀態與目錄結構
 
-資料庫、Docker 部署、後端骨架、`GET /api/categories`、登入 / 註冊 / 角色權限、商品列表與詳細（API 與前端）已完成；
-購物車頁仍使用 `src/mocks`（`cart.js`、`products.js`），接上購物車 API 時移除。
+資料庫、Docker 部署、後端骨架、`GET /api/categories`、登入 / 註冊 / 角色權限、商品列表與詳細、購物車（API 與前端）已完成。
 
 ```
 docker-compose.yml        # db（PostgreSQL）、backend（Express）、web（Nginx + 前端靜態檔）
@@ -34,7 +33,8 @@ backend/                  # Node.js 24 + Express 5（ES modules）
   src/db.js               # PostgreSQL 連線池、withTransaction
   src/errors.js           # HttpError
   src/users.js            # 使用者與角色查詢（登入、JWT 驗證共用）
-  src/pricing.js          # 特價計算的 SQL 片段（商品、購物車、結帳共用）
+  src/pricing.js          # 特價與可購買數量的 SQL 片段（商品、購物車、結帳共用）
+  src/products.js         # 商品欄位查詢與回應格式（商品、購物車共用）
   src/middleware/         # 統一錯誤處理、auth.js（requireAuth / requireRole）
   src/routes/             # 每個資源一個檔案，範本：categories.js
   tests/                  # Vitest + Supertest，範本：categories.test.js
@@ -45,6 +45,7 @@ backend/                  # Node.js 24 + Express 5（ES modules）
 frontend/                 # Vue 3 + Vite + Vue Router + Pinia + Tailwind CSS v4
   src/api/client.js       # API client：自動帶 JWT、401 時登出並導回登入頁
   src/api/products.js     # 商品 API；資料庫欄位名在此轉成元件用的名稱
+  src/api/cart.js         # 購物車 API
   src/stores/             # Pinia：auth（token/角色）、cart、catalog（分類樹）
   src/router/index.js     # 路由與角色守衛（meta.requiresAuth / meta.roles）
   src/config/adminMenu.js # 後台側邊選單與各頁可見角色（路由由此產生）
@@ -145,6 +146,7 @@ router.get('/', requireRole('sales'), handler)               // 指定角色，�
 | `sort` | `newest`（預設）、`price_asc`、`price_desc`；價格為特價後的價格 |
 
 - 商品欄位：`product` 表的欄位，加上 `sale_price`（沒有特價為 `null`）、`available_qty`、
+  `max_qty`（最多可購買的數量；買一送一要留庫存給贈品，為可售數量的一半，其他商品等於可售數量）、
   `promotion`（`{ code, method, description, end_date }`，沒有活動為 `null`；買一送一的 `method` 為 `bogo`，沒有 `sale_price`）。
 - `brands` 為 `[{ name, count }]`，套用品牌以外的所有篩選條件，供品牌選項使用。
 - 詳細另有 `description`、`specs`（`[{ field_id, name, value, unit }]`）、`warehouses`（各啟用倉庫的 `available_qty`）、
@@ -152,6 +154,23 @@ router.get('/', requireRole('sales'), handler)               // 指定角色，�
 - **特價一律用 `src/pricing.js`**，不要另外寫算法：product 的別名用 `p`，`FROM` 接上 `SPECIAL_JOIN`，
   再使用 `SALE_PRICE`（特價或 `NULL`）、`FINAL_PRICE`（實際售價）。特價 = `ROUND(price × rate)`，買一送一不影響單價。
 - 規格值篩選（SFCS-F-002 的一部分）尚未實作。
+
+### 購物車（SCS-F-001、SCS-F-002）
+
+全部限會員，且只能存取自己的購物車。每支都回傳 200 與整台購物車 `{ items, discounts }`。
+
+| API | 說明 |
+|---|---|
+| `GET /api/cart` | 購物車內容，價格、活動與庫存都是最新的 |
+| `POST /api/cart/items` `{ productid, quantity }` | 加入商品；已在購物車內則累加後再檢查庫存 |
+| `PATCH /api/cart/items/:productid` `{ quantity }` | 改成指定數量；不在購物車內 404 |
+| `DELETE /api/cart/items/:productid` | 移除；已經不在購物車內也視為成功 |
+
+- 數量不是正整數 400；商品不存在 404；已下架或超過 `max_qty` 409。
+- `items` 為商品欄位加上 `quantity`、`issue`。`issue` 是不能結帳的原因：`off_shelf`、`out_of_stock`、
+  `insufficient_stock`，可以購買時為 `null`。
+- `discounts` 是進行中的免運與季節折扣（`{ code, type, description, threshold, rate }`），供門檻提示使用。
+- 加入購物車不會保留庫存，下單時才預扣。修改購物車與下單都要先鎖定 `cart` 那一列（`FOR UPDATE`）。
 
 ## 前端
 
@@ -170,10 +189,13 @@ npm run build   # 輸出 dist/，正式環境由 Nginx 提供
 - 商品列表的篩選條件只存在網址 query（名稱與 API 參數相同），不要另外用 ref 保存一份。
 - 可售狀態用 `utils/stock.js` 的 `stockStatus()`：可售 5 件以下為「少量」（SRS 未定義，暫定值）；畫面不顯示數量。
 - 新增後台頁面：在 `src/config/adminMenu.js` 加一項並指定 `roles`；管理員自動可見全部。
+- 購物車內容只透過 `stores/cart.js` 存取，登入後自動載入、登出後清空；修改失敗時會丟出錯誤，由頁面用
+  `errorMessage(e)`（`api/client.js`）顯示。
 - 目前前端假設的 API 介面（後端實作時須對齊或回頭修改前端）：
   - `/api/auth/*`——已實作，見「登入與權限」
   - `GET /api/categories` → `category` 表列陣列（`code, name, parent_code, sort_order`）——已實作
   - `/api/products`——已實作，見「商品」
+  - `/api/cart`——已實作，見「購物車」
   - Token 失效時回 `401`；錯誤回應 body 帶 `message`
 
 ## 資料庫
