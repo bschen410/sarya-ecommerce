@@ -33,6 +33,18 @@ export const routes = [
         meta: { title: '購物車', requiresAuth: true, roles: ['customer'] }, // 購物車只屬於會員（SRS 1.2）
       },
       {
+        path: 'checkout',
+        name: 'checkout',
+        component: () => import('@/views/CheckoutView.vue'),
+        meta: { title: '結帳', requiresAuth: true, roles: ['customer'] },
+      },
+      {
+        path: 'orders/:id/complete',
+        name: 'order-complete',
+        component: () => import('@/views/OrderCompleteView.vue'),
+        meta: { title: '完成訂單', requiresAuth: true, roles: ['customer'] },
+      },
+      {
         path: 'account',
         name: 'account',
         component: () => import('@/views/AccountView.vue'),

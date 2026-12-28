@@ -4,6 +4,7 @@ import { withTransaction } from '../db.js'
 import { HttpError } from '../errors.js'
 import { requireAuth, signToken } from '../middleware/auth.js'
 import { findUserById, findUserForLogin, toPublicUser } from '../users.js'
+import { ADDRESS, formatPhone, NAME, parseFields, PHONE, ZIP_CODE } from '../validation.js'
 
 export const authRouter = Router()
 
@@ -38,20 +39,15 @@ authRouter.post('/login', async (req, res) => {
 // 各欄位的格式與錯誤訊息；前端 utils/validators.js 有相同規則，修改時要一起改
 const REGISTER_RULES = {
   loginid: [/^[A-Za-z0-9_]{4,50}$/, '帳號須為 4 至 50 個英文、數字或底線'],
-  name: [/^\P{Cc}{1,100}$/u, '請填寫姓名（最多 100 字）'],
+  name: NAME,
   email: [/^(?=.{1,255}$)[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Email 格式不正確'],
-  phone: [/^09\d{2}-?\d{3}-?\d{3}$/, '手機格式不正確，例如 0912-345-678'],
-  zip_code: [/^(\d{3}|\d{5}|\d{6})$/, '郵遞區號須為 3、5 或 6 碼數字'],
-  address: [/^\P{Cc}{1,255}$/u, '請填寫地址（最多 255 字）'],
+  phone: PHONE,
+  zip_code: ZIP_CODE,
+  address: ADDRESS,
 }
 
 function parseRegistration(body = {}) {
-  const data = {}
-  for (const [field, [pattern, message]] of Object.entries(REGISTER_RULES)) {
-    const value = typeof body[field] === 'string' ? body[field].trim() : ''
-    if (!pattern.test(value)) throw new HttpError(400, message)
-    data[field] = value
-  }
+  const data = parseFields(body, REGISTER_RULES)
 
   const { password } = body
   if (typeof password !== 'string' || !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(password)) {
@@ -61,7 +57,7 @@ function parseRegistration(body = {}) {
 
   data.password = password
   data.email = data.email.toLowerCase()
-  data.phone = data.phone.replace(/^(\d{4})-?(\d{3})-?(\d{3})$/, '$1-$2-$3')
+  data.phone = formatPhone(data.phone)
   return data
 }
 
