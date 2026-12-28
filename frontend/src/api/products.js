@@ -15,6 +15,7 @@ export function toProduct(row) {
     promotionEndDate: row.promotion?.end_date ?? null,
     isBogo: row.promotion?.method === 'bogo',
     availableQty: row.available_qty,
+    maxQty: row.max_qty, // 最多可購買的數量；買一送一要留庫存給贈品，會小於可售數量
     warrantyMonths: row.warranty_months,
     snRequired: row.sn_required,
   }

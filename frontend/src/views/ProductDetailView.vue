@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { errorMessage } from '@/api/client'
 import { fetchProduct, fetchProducts } from '@/api/products'
 import { discountLabel } from '@/utils/price'
 import { stockStatus } from '@/utils/stock'
@@ -63,11 +64,12 @@ const specRows = computed(() => [
 
 const qty = ref(1)
 const message = ref('')
-// 可加入上限 = 可售數量 − 購物車已有數量（SCS-F-002、BR-004）
-const maxQty = computed(() => Math.max(product.value.availableQty - cart.qtyOf(product.value.productid), 0))
+const inCart = computed(() => cart.qtyOf(product.value.productid))
+// 可加入上限 = 可購買數量 − 購物車已有數量（SCS-F-002、BR-004）
+const maxQty = computed(() => Math.max(product.value.maxQty - inCart.value, 0))
 
 // 加入購物車前須登入（SRS 1.2）；購物車只屬於會員
-function addToCart() {
+async function addToCart() {
   if (!auth.isLoggedIn) {
     router.push({ name: 'login', query: { redirect: route.fullPath } })
     return false
@@ -76,14 +78,21 @@ function addToCart() {
     message.value = '只有會員帳號可以購物'
     return false
   }
-  cart.addItem(product.value.productid, qty.value, product.value)
+  if (cart.busy) return false
+  message.value = ''
+  try {
+    await cart.addItem(product.value.productid, qty.value)
+  } catch (e) {
+    message.value = errorMessage(e)
+    return false
+  }
   qty.value = 1
   message.value = '已加入購物車'
   return true
 }
 
-function buyNow() {
-  if (addToCart()) router.push({ name: 'cart' })
+async function buyNow() {
+  if (await addToCart()) router.push({ name: 'cart' })
 }
 
 const formatDate = (value) => new Date(value).toLocaleDateString('zh-TW')
@@ -170,7 +179,7 @@ const formatDate = (value) => new Date(value).toLocaleDateString('zh-TW')
           <!-- role="status"：內容改變時螢幕閱讀器會唸出來 -->
           <p role="status" class="mt-2 min-h-5 text-sm text-muted">
             <template v-if="message">{{ message }}</template>
-            <template v-else-if="product.availableQty > 0 && maxQty === 0">購物車裡已有全部可售數量</template>
+            <template v-else-if="product.availableQty > 0 && maxQty === 0">{{ inCart ? '購物車裡已有全部可售數量' : '贈品庫存不足，暫時無法購買' }}</template>
           </p>
 
           <dl class="mt-4 space-y-3 border-t border-line pt-6 text-sm">

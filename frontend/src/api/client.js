@@ -21,6 +21,9 @@ export class ApiError extends Error {
   }
 }
 
+// 顯示給使用者的錯誤訊息；連不上後端（fetch 失敗）時沒有 data
+export const errorMessage = (e) => e.data?.message ?? '無法連線到伺服器，請稍後再試'
+
 function buildUrl(path, query) {
   const url = BASE_URL + (path.startsWith('/') ? path : `/${path}`)
   if (!query) return url

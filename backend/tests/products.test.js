@@ -44,6 +44,7 @@ describe('GET /api/products', () => {
       warranty_months: 36,
       sn_required: true,
       available_qty: 15,
+      max_qty: 15,
     })
   })
 
@@ -242,6 +243,7 @@ describe('GET /api/products/:id', () => {
       productid: 12,
       description: '軍規用料，三風扇散熱。',
       available_qty: 15,
+      max_qty: 15,
       avg_rating: null,
       review_count: 0,
       reviews: [],

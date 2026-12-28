@@ -1,7 +1,8 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
 import { HttpError } from '../errors.js'
-import { FINAL_PRICE, SALE_PRICE, SPECIAL_JOIN } from '../pricing.js'
+import { FINAL_PRICE } from '../pricing.js'
+import { parseId, PRODUCT_COLUMNS, PRODUCT_FROM, toProduct } from '../products.js'
 
 export const productsRouter = Router()
 
@@ -11,31 +12,6 @@ const SORTS = new Map([
   ['price_asc', `${FINAL_PRICE} ASC, p.productid`],
   ['price_desc', `${FINAL_PRICE} DESC, p.productid`],
 ])
-
-// 列表與詳細共用的欄位。DATE 轉成字串，否則 pg 會轉成 Date，輸出 JSON 時可能差一天
-const PRODUCT_COLUMNS = `
-  p.productid, p.model, p.name, p.image, p.brand, p.category, p.price, p.warranty_months, p.sn_required,
-  ${SALE_PRICE} AS sale_price,
-  sp.code AS promo_code, sp.method AS promo_method, sp.description AS promo_description,
-  sp.end_date::text AS promo_end_date,
-  s.available_qty`
-
-const PRODUCT_FROM = `
-  FROM product p
-  JOIN v_product_stock s ON s.productid = p.productid
-  ${SPECIAL_JOIN}`
-
-// 組成回應格式；DECIMAL 由 pg 以字串回傳，在這裡轉成數字
-function toProduct({ promo_code, promo_method, promo_description, promo_end_date, ...row }) {
-  return {
-    ...row,
-    price: Number(row.price),
-    sale_price: row.sale_price === null ? null : Number(row.sale_price),
-    promotion: promo_code
-      ? { code: promo_code, method: promo_method, description: promo_description, end_date: promo_end_date }
-      : null,
-  }
-}
 
 // ---------- 查詢參數：沒填或空字串視為不篩選，格式錯誤回 400 ----------
 
@@ -124,12 +100,9 @@ productsRouter.get('/', async (req, res) => {
   res.json({ products: products.rows.map(toProduct), brands: brandCounts.rows })
 })
 
-const MAX_INT = 2147483647 // productid 是 INT，超過會讓資料庫丟出錯誤
-
 // GET /api/products/:id：商品詳細（WMBS-N-103）；不存在或已下架回 404
 productsRouter.get('/:id', async (req, res) => {
-  const { id } = req.params
-  if (!/^\d+$/.test(id) || Number(id) > MAX_INT) throw new HttpError(400, '商品編號格式錯誤')
+  const id = parseId(req.params.id, '商品編號')
 
   const { rows } = await pool.query(
     `SELECT ${PRODUCT_COLUMNS}, p.description, r.avg_rating, COALESCE(r.review_count, 0) AS review_count

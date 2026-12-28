@@ -26,7 +26,12 @@ export const routes = [
       { path: '', name: 'home', component: () => import('@/views/HomeView.vue') },
       { path: 'products', name: 'products', component: () => import('@/views/ProductListView.vue'), meta: { title: '商品列表' } },
       { path: 'products/:id', name: 'product-detail', component: () => import('@/views/ProductDetailView.vue'), meta: { title: '商品詳情' } },
-      { path: 'cart', name: 'cart', component: () => import('@/views/CartView.vue'), meta: { title: '購物車' } },
+      {
+        path: 'cart',
+        name: 'cart',
+        component: () => import('@/views/CartView.vue'),
+        meta: { title: '購物車', requiresAuth: true, roles: ['customer'] }, // 購物車只屬於會員（SRS 1.2）
+      },
       {
         path: 'account',
         name: 'account',

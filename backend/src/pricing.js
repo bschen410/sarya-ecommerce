@@ -22,3 +22,7 @@ export const SALE_PRICE = `CASE WHEN sp.method = 'rate' THEN ROUND(p.price * sp.
 
 // 實際售價：有特價用特價，否則用原價
 export const FINAL_PRICE = `COALESCE(${SALE_PRICE}, p.price)`
+
+// 最多可購買的數量（BR-004）；買一送一的贈品也要出貨，買 N 件需要 2N 件庫存，所以只能買一半。
+// 另需 JOIN v_product_stock s
+export const MAX_QTY = `CASE WHEN sp.method = 'bogo' THEN s.available_qty / 2 ELSE s.available_qty END`
