@@ -3,6 +3,7 @@ import { errorHandler, notFound } from './middleware/errorHandler.js'
 import { authRouter } from './routes/auth.js'
 import { categoriesRouter } from './routes/categories.js'
 import { healthRouter } from './routes/health.js'
+import { productsRouter } from './routes/products.js'
 
 export const app = express()
 
@@ -13,6 +14,7 @@ app.use(express.json())
 app.use('/api/health', healthRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/categories', categoriesRouter)
+app.use('/api/products', productsRouter)
 
 // 必須放在所有路由之後
 app.use(notFound)
