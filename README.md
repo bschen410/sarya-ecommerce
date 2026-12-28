@@ -31,7 +31,7 @@
 
 ```
 docker-compose.yml          # 一次啟動 db、backend、web 三個 container
-.env.example                # 可調整的設定（密碼、port）
+.env.example                # 可調整的設定（密碼、port、JWT 密鑰）
 backend/                    # Express 5 後端
   src/                      # 程式碼（server.js 為進入點，routes/ 放 API）
   tests/                    # API 測試（Vitest + Supertest）
@@ -47,7 +47,7 @@ docs/
 AGENTS.md                   # 給 AI coding agent 的開發說明
 ```
 
-> 目前進度：資料庫、Docker 部署、後端骨架與分類 API 已完成；前端商品列表、商品詳細、購物車頁已完成（商品仍為假資料）。
+> 目前進度：資料庫、Docker 部署、後端骨架、分類 API、會員註冊登入與角色權限已完成；前端商品列表、商品詳細、購物車頁已完成（商品仍為假資料）。
 
 ## 快速開始
 

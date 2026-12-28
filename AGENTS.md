@@ -21,7 +21,7 @@
 
 ## 目前狀態與目錄結構
 
-資料庫、Docker 部署、後端骨架與 `GET /api/categories` 已完成；前端商品資料仍使用 `src/mocks`。
+資料庫、Docker 部署、後端骨架、`GET /api/categories`、登入 / 註冊 / 角色權限已完成；前端商品資料仍使用 `src/mocks`。
 
 ```
 docker-compose.yml        # db（PostgreSQL）、backend（Express）、web（Nginx + 前端靜態檔）
@@ -30,9 +30,10 @@ backend/                  # Node.js 24 + Express 5（ES modules）
   src/app.js              # Express app，在此掛上各路由
   src/server.js           # 啟動與關閉
   src/config.js           # 讀取環境變數
-  src/db.js               # PostgreSQL 連線池
+  src/db.js               # PostgreSQL 連線池、withTransaction
   src/errors.js           # HttpError
-  src/middleware/         # 統一錯誤處理
+  src/users.js            # 使用者與角色查詢（登入、JWT 驗證共用）
+  src/middleware/         # 統一錯誤處理、auth.js（requireAuth / requireRole）
   src/routes/             # 每個資源一個檔案，範本：categories.js
   tests/                  # Vitest + Supertest，範本：categories.test.js
   db/migrations/
@@ -46,7 +47,7 @@ frontend/                 # Vue 3 + Vite + Vue Router + Pinia + Tailwind CSS v4
   src/config/adminMenu.js # 後台側邊選單與各頁可見角色（路由由此產生）
   src/layouts/            # StorefrontLayout（前台）、AdminLayout（後台）
   src/assets/main.css     # Tailwind 入口；主題變數以 @theme 定義
-  src/utils/              # 共用純函式（不依賴 Vue），例如 price.js 的折數計算
+  src/utils/              # 共用純函式（不依賴 Vue），例如 price.js 的折數計算、validators.js 的表單驗證
   tests/                  # Vitest
   nginx.conf              # 靜態檔、Vue Router fallback、/api 反向代理
 docs/srs/Team7_Phase2.pdf
@@ -85,13 +86,40 @@ npm test        # 需要 db container；自動重建 sarya_test，不影響開�
 新增一支 API（參考 `src/routes/categories.js`）：
 
 1. 在 `src/routes/` 建立路由檔，在 `src/app.js` 以 `/api/...` 掛上。
-2. 查詢用 `pool.query('... WHERE x = $1', [x])`；交易用 `pool.connect()` 取得同一條連線，最後要 `release()`。
-3. 在 `tests/` 加上測試。
+2. 查詢用 `pool.query('... WHERE x = $1', [x])`；交易用 `withTransaction(async (client) => { ... })`，
+   裡面的查詢都用 `client`，丟出錯誤就會全部 rollback（參考 `src/routes/auth.js` 的註冊）。
+3. 需要登入的 API 加上權限 middleware（見下方「登入與權限」）。
+4. 在 `tests/` 加上測試；需要登入時用 `signToken(userId)` 產生 token。
 
 - 錯誤直接 `throw new HttpError(404, '找不到商品')`，不需要 try/catch（Express 5 會處理 async 錯誤）。
   回應格式固定為 `{ message }`；資料庫 trigger 的 `P0001` 會自動轉成 409 `{ code: 'BR-xxx', message }`。
 - `pg` 會把 `DECIMAL`（金額）與 `COUNT(*)`（bigint）以字串回傳，回應前要自行轉成數字。
 - `GET /api/health`：資料庫正常回 200，無法連線回 503；Docker 以此判斷後端是否就緒。
+
+### 登入與權限（WMBS-N-502、WMBS-N-503）
+
+| API | 說明 |
+|---|---|
+| `POST /api/auth/login` `{ loginid, password }` | `loginid` 可填帳號或 Email。200 `{ token, user }`；帳號不存在或密碼錯誤 401；停權 / 停用 / 未驗證 403 |
+| `POST /api/auth/register` `{ loginid, password, name, email, phone, zip_code, address }` | 201 `{ token, user }`，等同已登入；格式錯誤 400；帳號或 Email 重複 409 |
+| `GET /api/auth/me` | 目前登入的 `user`；token 無效、過期或帳號已停權 401 |
+
+`user` 格式為 `{ user_id, loginid, name, roles }`，`roles` 取自 `v_user_roles`（`customer` / `sales` / `warehouse` / `admin`）。
+
+```js
+import { requireAuth, requireRole } from '../middleware/auth.js'
+
+router.get('/', requireAuth, handler)                        // 只要登入
+router.get('/', requireRole('sales'), handler)               // 指定角色，可列多個；已包含登入檢查
+```
+
+- 通過後用 `req.user` 取得目前使用者。會員 API 一律以 `req.user.user_id` 當查詢條件，不要相信前端傳來的會員編號。
+- 管理員可通過所有後台角色的檢查，但不能通過 `requireRole('customer')`，因為管理員沒有 `customer` 資料。
+- 每個請求都會重新查詢帳號狀態與角色，停權或改角色後立即生效（BR-021），不需要處理 token 黑名單。
+- `JWT_SECRET` 沒設定時每次啟動隨機產生，後端重啟（包括 `npm run dev` 存檔重啟）後要重新登入；
+  不想重複登入就在 `.env` 填入固定值。
+- 註冊的帳號不可含 `@`，登入時才能分辨帳號與 Email；Email 一律轉小寫儲存。之後新增員工帳號時也要遵守。
+- Email 驗證信（AMS-F-008）與忘記密碼（AMS-F-005）尚未實作，註冊後直接為 `active`。
 
 ## 前端
 
@@ -106,10 +134,10 @@ npm run build   # 輸出 dist/，正式環境由 Nginx 提供
 - 樣式使用 Tailwind CSS v4（`@tailwindcss/vite`），直接寫 utility class；重複的 UI（按鈕、卡片等）
   抽成 Vue 元件，不要到處複製同一串 class。目前只有基本排版，視覺設計尚未進行。
 - 呼叫後端一律透過 `src/api/client.js` 的 `api.get/post/...`，路徑不含 `/api` 前綴。
+- 表單欄位用 `FormField.vue`（標籤、輸入框、錯誤訊息），密碼用 `PasswordField.vue`；範例見 `RegisterForm.vue`。
 - 新增後台頁面：在 `src/config/adminMenu.js` 加一項並指定 `roles`；管理員自動可見全部。
 - 目前前端假設的 API 介面（後端實作時須對齊或回頭修改前端）：
-  - `POST /api/auth/login` `{ loginid, password }` → `{ token, user: { user_id, loginid, name, roles } }`，
-    `roles` 取自 `v_user_roles`（`customer` / `sales` / `warehouse` / `admin`）
+  - `/api/auth/*`——已實作，見「登入與權限」
   - `GET /api/categories` → `category` 表列陣列（`code, name, parent_code, sort_order`）——已實作
   - Token 失效時回 `401`；錯誤回應 body 帶 `message`
 

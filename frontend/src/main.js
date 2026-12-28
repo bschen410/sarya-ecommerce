@@ -19,7 +19,7 @@ configureApiClient({
   onUnauthorized: () => {
     auth.logout()
     const current = router.currentRoute.value
-    if (current.name !== 'login') {
+    if (!current.meta.guestOnly) {
       router.replace({ name: 'login', query: { redirect: current.fullPath, expired: '1' } })
     }
   },
@@ -27,3 +27,6 @@ configureApiClient({
 
 app.use(router)
 app.mount('#app')
+
+// 開啟網站時確認 token 仍有效、帳號未被停權；連不上後端時維持原狀
+router.isReady().then(() => auth.refresh()).catch(() => {})

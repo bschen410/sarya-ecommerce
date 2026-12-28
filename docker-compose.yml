@@ -37,6 +37,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-sarya}
       POSTGRES_USER: ${POSTGRES_USER:-sarya}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sarya_dev}
+      JWT_SECRET: ${JWT_SECRET:-}
     ports:
       # 給前端開發伺服器（npm run dev）代理用；正式流量走 web
       - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
