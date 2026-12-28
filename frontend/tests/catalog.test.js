@@ -42,3 +42,19 @@ describe('fetchCategories', () => {
     expect(catalog.error).toBeNull()
   })
 })
+
+describe('findPath', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('回傳從最上層到指定分類的路徑，找不到時為空陣列', () => {
+    const catalog = useCatalogStore()
+    catalog.categories = buildCategoryTree([
+      { code: 'components', name: '電腦零組件', parent_code: null, sort_order: 1 },
+      { code: 'storage', name: '儲存裝置', parent_code: 'components', sort_order: 1 },
+      { code: 'ssd', name: 'SSD', parent_code: 'storage', sort_order: 1 },
+    ])
+    expect(catalog.findPath('ssd').map((c) => c.name)).toEqual(['電腦零組件', '儲存裝置', 'SSD'])
+    expect(catalog.findPath('components')).toHaveLength(1)
+    expect(catalog.findPath('nope')).toEqual([])
+  })
+})

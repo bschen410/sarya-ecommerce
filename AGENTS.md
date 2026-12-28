@@ -21,7 +21,8 @@
 
 ## 目前狀態與目錄結構
 
-資料庫、Docker 部署、後端骨架、`GET /api/categories`、登入 / 註冊 / 角色權限已完成；前端商品資料仍使用 `src/mocks`。
+資料庫、Docker 部署、後端骨架、`GET /api/categories`、登入 / 註冊 / 角色權限、商品列表與詳細（API 與前端）已完成；
+購物車頁仍使用 `src/mocks`（`cart.js`、`products.js`），接上購物車 API 時移除。
 
 ```
 docker-compose.yml        # db（PostgreSQL）、backend（Express）、web（Nginx + 前端靜態檔）
@@ -33,6 +34,7 @@ backend/                  # Node.js 24 + Express 5（ES modules）
   src/db.js               # PostgreSQL 連線池、withTransaction
   src/errors.js           # HttpError
   src/users.js            # 使用者與角色查詢（登入、JWT 驗證共用）
+  src/pricing.js          # 特價計算的 SQL 片段（商品、購物車、結帳共用）
   src/middleware/         # 統一錯誤處理、auth.js（requireAuth / requireRole）
   src/routes/             # 每個資源一個檔案，範本：categories.js
   tests/                  # Vitest + Supertest，範本：categories.test.js
@@ -42,12 +44,13 @@ backend/                  # Node.js 24 + Express 5（ES modules）
   db/seed.sql             # 示範資料（WMBS-N-802）
 frontend/                 # Vue 3 + Vite + Vue Router + Pinia + Tailwind CSS v4
   src/api/client.js       # API client：自動帶 JWT、401 時登出並導回登入頁
+  src/api/products.js     # 商品 API；資料庫欄位名在此轉成元件用的名稱
   src/stores/             # Pinia：auth（token/角色）、cart、catalog（分類樹）
   src/router/index.js     # 路由與角色守衛（meta.requiresAuth / meta.roles）
   src/config/adminMenu.js # 後台側邊選單與各頁可見角色（路由由此產生）
   src/layouts/            # StorefrontLayout（前台）、AdminLayout（後台）
   src/assets/main.css     # Tailwind 入口；主題變數以 @theme 定義
-  src/utils/              # 共用純函式（不依賴 Vue），例如 price.js 的折數計算、validators.js 的表單驗證
+  src/utils/              # 共用純函式（不依賴 Vue），例如 price.js 的折數計算、stock.js 的可售狀態、validators.js 的表單驗證
   tests/                  # Vitest
   nginx.conf              # 靜態檔、Vue Router fallback、/api 反向代理
 docs/srs/Team7_Phase2.pdf
@@ -121,6 +124,35 @@ router.get('/', requireRole('sales'), handler)               // 指定角色，�
 - 註冊的帳號不可含 `@`，登入時才能分辨帳號與 Email；Email 一律轉小寫儲存。之後新增員工帳號時也要遵守。
 - Email 驗證信（AMS-F-008）與忘記密碼（AMS-F-005）尚未實作，註冊後直接為 `active`。
 
+### 商品（PCS-F-004、SFCS-F-001～003）
+
+公開 API，不需登入，只回傳上架商品。
+
+| API | 說明 |
+|---|---|
+| `GET /api/products` | 200 `{ products, brands }`；參數格式錯誤 400 |
+| `GET /api/products/:id` | 200 單一商品；編號不是合法整數 400；不存在或已下架 404 |
+
+列表的 query 參數都可省略，空字串視為沒填：
+
+| 參數 | 說明 |
+|---|---|
+| `keyword` | 搜尋名稱、品牌、型號，不分大小寫；以空白分隔多個詞時全部都要符合 |
+| `category` | 分類代碼，包含所有下層分類 |
+| `brand` | 可重複，例如 `brand=ASUS&brand=MSI`，符合任一即可 |
+| `min_price`、`max_price` | 包含上下限，以特價後的價格比較 |
+| `in_stock` | `true` 時只列出可售數量大於 0 的商品 |
+| `sort` | `newest`（預設）、`price_asc`、`price_desc`；價格為特價後的價格 |
+
+- 商品欄位：`product` 表的欄位，加上 `sale_price`（沒有特價為 `null`）、`available_qty`、
+  `promotion`（`{ code, method, description, end_date }`，沒有活動為 `null`；買一送一的 `method` 為 `bogo`，沒有 `sale_price`）。
+- `brands` 為 `[{ name, count }]`，套用品牌以外的所有篩選條件，供品牌選項使用。
+- 詳細另有 `description`、`specs`（`[{ field_id, name, value, unit }]`）、`warehouses`（各啟用倉庫的 `available_qty`）、
+  `avg_rating`（沒有評價為 `null`）、`review_count`、`reviews`（不含會員與訂單資料）。
+- **特價一律用 `src/pricing.js`**，不要另外寫算法：product 的別名用 `p`，`FROM` 接上 `SPECIAL_JOIN`，
+  再使用 `SALE_PRICE`（特價或 `NULL`）、`FINAL_PRICE`（實際售價）。特價 = `ROUND(price × rate)`，買一送一不影響單價。
+- 規格值篩選（SFCS-F-002 的一部分）尚未實作。
+
 ## 前端
 
 ```bash
@@ -135,10 +167,13 @@ npm run build   # 輸出 dist/，正式環境由 Nginx 提供
   抽成 Vue 元件，不要到處複製同一串 class。目前只有基本排版，視覺設計尚未進行。
 - 呼叫後端一律透過 `src/api/client.js` 的 `api.get/post/...`，路徑不含 `/api` 前綴。
 - 表單欄位用 `FormField.vue`（標籤、輸入框、錯誤訊息），密碼用 `PasswordField.vue`；範例見 `RegisterForm.vue`。
+- 商品列表的篩選條件只存在網址 query（名稱與 API 參數相同），不要另外用 ref 保存一份。
+- 可售狀態用 `utils/stock.js` 的 `stockStatus()`：可售 5 件以下為「少量」（SRS 未定義，暫定值）；畫面不顯示數量。
 - 新增後台頁面：在 `src/config/adminMenu.js` 加一項並指定 `roles`；管理員自動可見全部。
 - 目前前端假設的 API 介面（後端實作時須對齊或回頭修改前端）：
   - `/api/auth/*`——已實作，見「登入與權限」
   - `GET /api/categories` → `category` 表列陣列（`code, name, parent_code, sort_order`）——已實作
+  - `/api/products`——已實作，見「商品」
   - Token 失效時回 `401`；錯誤回應 body 帶 `message`
 
 ## 資料庫

@@ -56,6 +56,21 @@ describe('購物車示範頁', () => {
   })
 })
 
+describe('從商品頁加入的商品', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('不在示範資料中的商品也能顯示，價格以加入時的 API 資料為準', () => {
+    const cart = useCartStore()
+    cart.addItem(29, 1, { productid: 29, name: 'Lian Li UNI FAN', price: 2590, salePrice: null, promotion: 'ARGB 風扇買一送一' })
+    cart.addItem(14, 1, { productid: 14, name: 'Radeon RX 9070 XT', price: 22990, salePrice: 20231, promotion: null })
+    const text = mountCart().text()
+    expect(text).toContain('Lian Li UNI FAN')
+    expect(text).toContain('ARGB 風扇買一送一')
+    expect(text).toContain('NT$20,231')
+    expect(text).toContain('NT$22,821') // 2,590 + 20,231
+  })
+})
+
 describe('cart store', () => {
   beforeEach(() => setActivePinia(createPinia()))
 

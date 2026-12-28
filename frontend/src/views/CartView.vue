@@ -12,7 +12,7 @@ const selectedIds = ref(cart.items.map((item) => item.productid))
 const productsById = new Map(cartProducts.map((product) => [product.productid, product]))
 const items = computed(() => cart.items.map((item) => ({
   ...item,
-  product: productsById.get(item.productid),
+  product: cart.products[item.productid] ?? productsById.get(item.productid), // 示範商品才用假資料
 })))
 const selectedItems = computed(() => items.value.filter((item) => selectedIds.value.includes(item.productid)))
 const selectedCount = computed(() => selectedItems.value.reduce((sum, item) => sum + item.qty, 0))

@@ -1,17 +1,26 @@
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 import CategoryMenu from '@/components/CategoryMenu.vue'
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const cart = useCartStore()
 const keyword = ref('')
 
+// 搜尋框與網址同步：重新整理、上一頁、改點分類後顯示的關鍵字才會正確
+watch(
+  () => route.query.keyword,
+  (value) => (keyword.value = typeof value === 'string' ? value : ''),
+  { immediate: true },
+)
+
+// 從全站搜尋，不保留目前的分類與篩選（SFCS-F-001）
 function search() {
-  router.push({ name: 'products', query: keyword.value.trim() ? { q: keyword.value.trim() } : {} })
+  router.push({ name: 'products', query: { keyword: keyword.value.trim() || undefined } })
 }
 
 function logout() {
