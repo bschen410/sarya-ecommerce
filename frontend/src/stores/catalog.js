@@ -36,5 +36,15 @@ export const useCatalogStore = defineStore('catalog', () => {
     }
   }
 
-  return { categories, loaded, error, fetchCategories }
+  // 從最上層到指定分類的路徑，例如 ssd → [電腦零組件, 儲存裝置, SSD]；找不到時為空陣列
+  function findPath(code, nodes = categories.value) {
+    for (const node of nodes) {
+      if (node.code === code) return [node]
+      const path = findPath(code, node.children)
+      if (path.length) return [node, ...path]
+    }
+    return []
+  }
+
+  return { categories, loaded, error, fetchCategories, findPath }
 })
