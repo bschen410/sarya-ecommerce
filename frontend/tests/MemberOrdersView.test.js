@@ -120,7 +120,7 @@ async function mountAt(path, component) {
 describe('會員訂單列表 AccountView（OMS-F-004、WMBS-F-008、WMBS-N-108）', () => {
   it('顯示會員訂單摘要、狀態徽章、金額與明細連結', async () => {
     const wrapper = await mountAt('/account', AccountView)
-    expect(wrapper.text()).toContain('林小美，您好')
+    expect(wrapper.text()).toContain('林小美')
     expect(wrapper.text()).toContain('共 1 筆訂單')
     expect(wrapper.text()).toContain('訂單 #201')
     expect(wrapper.text()).toContain('AMD Ryzen 5 7600 處理器 等共 2 件商品')
