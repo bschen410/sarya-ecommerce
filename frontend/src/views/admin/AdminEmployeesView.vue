@@ -193,10 +193,10 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="space-y-5 text-ink">
+  <section class="space-y-5 p-6 text-ink">
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold">員工帳號管理</h1>
+        <h2 class="text-xl font-bold text-ink">員工帳號管理</h2>
         <p class="mt-1 text-sm text-muted">建立與維護銷售、倉管員工帳號、角色與所屬倉庫；停用後立即生效。</p>
       </div>
       <div class="flex items-center gap-3">

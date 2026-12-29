@@ -66,10 +66,10 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="space-y-5 text-ink">
+  <section class="space-y-5 p-6 text-ink">
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold">會員管理</h1>
+        <h2 class="text-xl font-bold text-ink">會員管理</h2>
         <p class="mt-1 text-sm text-muted">檢視會員資料、沙幣餘額與帳號狀態；停權後該會員將立即無法登入或操作。</p>
       </div>
       <span v-if="!loading && !error" class="text-sm text-muted">共 {{ members.length }} 位會員</span>
