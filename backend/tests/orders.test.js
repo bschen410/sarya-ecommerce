@@ -50,20 +50,25 @@ async function snapshot() {
 const reserved = async (productid) =>
   (await query('SELECT reserved_qty FROM inventory WHERE productid = $1 ORDER BY storeid', [productid])).map((r) => r.reserved_qty)
 
-const initialStock = await query('SELECT productid, storeid, on_hand_qty FROM inventory')
+const initialStock = await query('SELECT productid, storeid, on_hand_qty, reserved_qty FROM inventory')
+const [{ maxOrderId: initialMaxOrderId }] = await query('SELECT COALESCE(MAX(orderid), 0)::int AS "maxOrderId" FROM orders')
+const [{ maxCoinLogId: initialMaxCoinLogId }] = await query('SELECT COALESCE(MAX(log_id), 0)::int AS "maxCoinLogId" FROM coin_log')
 afterEach(async () => {
   vi.restoreAllMocks()
-  for (const table of ['coin_log', 'payment', 'order_log', 'order_discount', 'order_item', 'orders']) await pool.query(`DELETE FROM ${table}`)
+  await pool.query('DELETE FROM coin_log WHERE log_id > $1', [initialMaxCoinLogId])
+  for (const table of ['payment', 'order_log', 'order_discount', 'order_item', 'orders']) {
+    await pool.query(`DELETE FROM ${table} WHERE orderid > $1`, [initialMaxOrderId])
+  }
   await pool.query('DELETE FROM cart_item')
   await pool.query("UPDATE product SET status = 'on_shelf'")
   await pool.query("UPDATE warehouse SET status = 'active'")
   await pool.query('UPDATE product SET price = 7290 WHERE productid = 2')
   await pool.query('UPDATE customer SET sand_coin = CASE customer_id WHEN 6 THEN 500 WHEN 7 THEN 0 ELSE 120 END')
   await pool.query(
-    `UPDATE inventory i SET reserved_qty = 0, on_hand_qty = s.qty
-       FROM unnest($1::int[], $2::int[], $3::int[]) AS s(productid, storeid, qty)
+    `UPDATE inventory i SET reserved_qty = s.reserved_qty, on_hand_qty = s.on_hand_qty
+       FROM unnest($1::int[], $2::int[], $3::int[], $4::int[]) AS s(productid, storeid, on_hand_qty, reserved_qty)
       WHERE i.productid = s.productid AND i.storeid = s.storeid`,
-    ['productid', 'storeid', 'on_hand_qty'].map((f) => initialStock.map((row) => row[f])),
+    ['productid', 'storeid', 'on_hand_qty', 'reserved_qty'].map((f) => initialStock.map((row) => row[f])),
   )
 })
 afterAll(() => pool.end())
@@ -99,7 +104,7 @@ describe('POST /api/orders：成功', () => {
       .toEqual([{ employee_id: null, old_status: null, new_status: 'received' }])
     expect((await query('SELECT * FROM payment WHERE orderid = $1', [orderid]))[0])
       .toMatchObject({ method: 'credit_card', amount: '15074.00', status: 'paid', paid_at: expect.any(Date) })
-    expect(await query('SELECT customer_id, orderid, points, type FROM coin_log'))
+    expect(await query('SELECT customer_id, orderid, points, type FROM coin_log WHERE orderid = $1', [orderid]))
       .toEqual([{ customer_id: MEMBER01, orderid, points: -200, type: 'redeem' }])
     expect((await query('SELECT sand_coin FROM customer WHERE customer_id = $1', [MEMBER01]))[0].sand_coin).toBe(300)
     expect(await query('SELECT productid FROM cart_item')).toEqual([{ productid: 27 }])
@@ -299,7 +304,7 @@ describe('併發下單（WMBS-N-604、WMBS-N-403）', () => {
     const productids = await fillCart({ 2: 1 })
     const results = await Promise.all(Array.from({ length: 4 }, () => order({ productids, coin_used: 300, expected_total: 7355 })))
     expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409, 409])
-    expect(await query('SELECT 1 FROM orders')).toHaveLength(1)
+    expect(await query('SELECT 1 FROM orders WHERE orderid > $1', [initialMaxOrderId])).toHaveLength(1)
     expect((await query('SELECT sand_coin FROM customer WHERE customer_id = 6'))[0].sand_coin).toBe(200)
     expect((await reserved(2)).reduce((a, b) => a + b)).toBe(1)
   })
