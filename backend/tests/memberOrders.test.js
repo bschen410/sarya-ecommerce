@@ -465,4 +465,29 @@ describe('POST /api/me/orders/:id/cancel 會員取消訂單與釋放預扣庫存
     const coins = (await pool.query('SELECT sand_coin FROM customer WHERE customer_id = $1', [MEMBER01])).rows[0].sand_coin
     expect(coins).toBe(450)
   })
+
+  it('拆倉訂單若已有部分明細出貨（即使狀態仍為 processing），會員與後台皆不可取消（409）', async () => {
+    const created = await placeTestOrder({ userId: MEMBER01, products: { 15: 1, 16: 1 } })
+    await pool.query("UPDATE orders SET status = 'processing' WHERE orderid = $1", [created.orderid])
+    // 模擬第一筆明細已由某倉庫出貨
+    await pool.query(
+      'UPDATE order_item SET ship_storeid = reserved_storeid WHERE orderid = $1 AND line_no = 1',
+      [created.orderid],
+    )
+
+    const memberRes = await auth(request(app).post(`/api/me/orders/${created.orderid}/cancel`), MEMBER01)
+    expect(memberRes.status).toBe(409)
+    expect(memberRes.body.message).toContain('部分商品出貨')
+
+    const adminRes = await auth(
+      request(app).patch(`/api/admin/orders/${created.orderid}/status`).send({ status: 'cancelled' }),
+      SALES,
+    )
+    expect(adminRes.status).toBe(409)
+    expect(adminRes.body.message).toContain('部分商品出貨')
+
+    // 確認訂單維持 processing
+    const statusRow = (await pool.query('SELECT status FROM orders WHERE orderid = $1', [created.orderid])).rows[0]
+    expect(statusRow.status).toBe('processing')
+  })
 })

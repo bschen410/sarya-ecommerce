@@ -208,4 +208,41 @@ describe('會員訂單明細 MemberOrderDetailView（OMS-F-004、WMBS-N-108）',
     const wrapper = await mountAt('/account/orders/201', MemberOrderDetailView)
     expect(wrapper.findAll('button').some((b) => b.text() === '取消訂單')).toBe(false)
   })
+
+  it('processing 但已有部分出貨紀錄時不顯示取消訂單按鈕；ATM 訂單取消後隱藏待付款提醒', async () => {
+    const partialShipped = {
+      ...structuredClone(sampleOrderDetail),
+      status: 'processing',
+      shipments: [{ shipment_id: 1, store_name: '台北物流中心', carrier: '黑貓宅急便', tracking_no: 'TCAT001', shipped_at: '2026-12-29T06:00:00.000Z' }],
+    }
+    getSpy.mockImplementation(async (path) => {
+      if (path === '/me/orders/201') return partialShipped
+      throw new ApiError(404, '找不到訂單')
+    })
+
+    const wrapper1 = await mountAt('/account/orders/201', MemberOrderDetailView)
+    expect(wrapper1.findAll('button').some((b) => b.text() === '取消訂單')).toBe(false)
+
+    const cancelledAtm = {
+      ...structuredClone(sampleOrderDetail),
+      status: 'cancelled',
+      payment_method: 'atm',
+      payment: {
+        payment_id: 2,
+        method: 'atm',
+        amount: 4688,
+        txn_no: '1234567890123456',
+        status: 'pending',
+        created_at: '2026-12-29T05:00:00.000Z',
+        paid_at: null,
+      },
+    }
+    getSpy.mockImplementation(async (path) => {
+      if (path === '/me/orders/201') return cancelledAtm
+      throw new ApiError(404, '找不到訂單')
+    })
+
+    const wrapper2 = await mountAt('/account/orders/201', MemberOrderDetailView)
+    expect(wrapper2.text()).not.toContain('待付款：請於期限內完成 ATM 轉帳')
+  })
 })

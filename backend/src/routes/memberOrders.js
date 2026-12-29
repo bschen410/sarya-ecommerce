@@ -1,5 +1,4 @@
 import { Router } from 'express'
-import { lockCart } from '../cart.js'
 import { pool, withTransaction } from '../db.js'
 import { HttpError } from '../errors.js'
 import { requireRole } from '../middleware/auth.js'
@@ -206,11 +205,8 @@ memberOrdersRouter.post('/:id/cancel', async (req, res) => {
   const customerId = req.user.user_id
 
   await withTransaction(async (client) => {
-    // 嚴格遵守 AGENTS.md 鎖定順序：cart -> customer -> orders -> inventory (productid, storeid)
-    // 避免與下單流程產生 deadlock
-    await lockCart(client, customerId)
-    await client.query('SELECT 1 FROM customer WHERE customer_id = $1 FOR UPDATE', [customerId])
-
+    // 鎖定順序與 adminOrders.js 一致：orders -> customer -> inventory (productid, storeid)
+    // 確保與後台取消、下單（cart -> customer -> inventory）、出貨（orders -> serial_number -> inventory）形成無環鎖定圖，避免 deadlock
     const { rows } = await client.query(
       'SELECT orderid, status, coin_used FROM orders WHERE orderid = $1 AND customer_id = $2 FOR UPDATE',
       [orderid, customerId],
@@ -220,6 +216,19 @@ memberOrdersRouter.post('/:id/cancel', async (req, res) => {
 
     if (!CANCELLABLE_STATUSES.includes(order.status)) {
       throw new HttpError(409, '只有「已接收」或「處理中」的訂單可以取消')
+    }
+
+    // 拆倉訂單若已有任一明細出貨，即使訂單狀態仍為 processing 亦不可取消
+    const { rows: shippedRows } = await client.query(
+      'SELECT 1 FROM order_item WHERE orderid = $1 AND ship_storeid IS NOT NULL LIMIT 1',
+      [orderid],
+    )
+    if (shippedRows.length) {
+      throw new HttpError(409, '訂單已有部分商品出貨，無法取消')
+    }
+
+    if (order.coin_used > 0) {
+      await client.query('SELECT 1 FROM customer WHERE customer_id = $1 FOR UPDATE', [customerId])
     }
 
     // 依 (productid, reserved_storeid) 彙總未出貨明細（含拆倉多列與買一送一贈品列），依序鎖定並釋放預扣庫存

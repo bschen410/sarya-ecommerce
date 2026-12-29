@@ -30,8 +30,10 @@ const reviewSuccess = ref('')
 
 const canReviewOrder = computed(() => order.value?.status === 'closed')
 
-// 取消訂單狀態（OMS-F-005、WMBS-F-009、BR-010：僅 received / processing 可取消）
-const canCancelOrder = computed(() => ['received', 'processing'].includes(order.value?.status))
+// 取消訂單狀態（OMS-F-005、WMBS-F-009、BR-010：僅 received / processing 且尚未有部分出貨紀錄可取消）
+const canCancelOrder = computed(
+  () => ['received', 'processing'].includes(order.value?.status) && !(order.value?.shipments?.length),
+)
 const showCancelDialog = ref(false)
 const cancelling = ref(false)
 const cancelError = ref('')
@@ -150,7 +152,15 @@ const formattedTxnNo = computed(() => {
 
 const atmDeadline = computed(() => {
   const payment = order.value?.payment
-  if (!payment || payment.method !== 'atm' || payment.status !== 'pending' || !payment.created_at) return null
+  if (
+    order.value?.status === 'cancelled' ||
+    !payment ||
+    payment.method !== 'atm' ||
+    payment.status !== 'pending' ||
+    !payment.created_at
+  ) {
+    return null
+  }
   return formatDateTime(new Date(payment.created_at).getTime() + 24 * 60 * 60 * 1000)
 })
 
