@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { fetchAdminOrders } from '@/api/adminOrders'
 import { errorMessage } from '@/api/client'
+import TablePagination from '@/components/TablePagination.vue'
+import { usePagination } from '@/composables/usePagination'
 import { money } from '@/utils/price'
 import {
   formatDateTime,
@@ -13,6 +15,7 @@ import {
 } from '@/utils/orderStatus'
 
 const orders = ref([])
+const ordersPagination = usePagination(orders)
 const loading = ref(false)
 const error = ref(null)
 const dateError = ref('')
@@ -149,7 +152,7 @@ onMounted(load)
           </tr>
         </thead>
         <tbody class="divide-y divide-line">
-          <tr v-for="o in orders" :key="o.orderid" class="hover:bg-page/60">
+          <tr v-for="o in ordersPagination.paginatedItems.value" :key="o.orderid" class="hover:bg-page/60">
             <td class="px-4 py-3 font-medium text-ink">
               #{{ o.orderid }}
               <p class="text-xs font-normal text-muted">{{ o.item_count }} 件商品</p>
@@ -188,6 +191,11 @@ onMounted(load)
           </tr>
         </tbody>
       </table>
+      <TablePagination
+        v-model:page="ordersPagination.page.value"
+        v-model:page-size="ordersPagination.pageSize.value"
+        :total="ordersPagination.total.value"
+      />
     </div>
 
     <p v-else-if="!loading" class="mt-6 rounded-lg border border-line bg-white py-12 text-center text-sm text-muted">
