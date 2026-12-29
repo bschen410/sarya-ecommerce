@@ -557,11 +557,16 @@ onMounted(loadPickingLists)
           </div>
           <button
             type="button"
-            class="cursor-pointer rounded border border-line-strong px-3 py-1 text-xs text-body hover:bg-page"
+            aria-label="關閉視窗"
+            title="關閉"
+            class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-page hover:text-ink disabled:opacity-50"
             :disabled="shipSubmitting"
             @click="closeShipModal"
           >
-            關閉
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
           </button>
         </div>
 
