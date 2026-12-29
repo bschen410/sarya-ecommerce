@@ -2,7 +2,10 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { fetchSalesReport } from '@/api/adminReports'
 import { errorMessage } from '@/api/client'
+import AdminProductSalesPanel from '@/components/AdminProductSalesPanel.vue'
 import { money } from '@/utils/price'
+
+const activeTab = ref('sales') // 'sales' | 'products'
 
 const PERIOD_OPTIONS = [
   { value: 'day', label: '日報表' },
@@ -119,6 +122,12 @@ function resetDates() {
   load()
 }
 
+function switchTab(tab) {
+  if (activeTab.value === tab) return
+  activeTab.value = tab
+  if (tab === 'sales') load()
+}
+
 onMounted(load)
 </script>
 
@@ -127,11 +136,47 @@ onMounted(load)
     <div>
       <h2 class="text-xl font-bold text-ink">銷售報表</h2>
       <p class="mt-1 text-sm text-muted">
-        <template v-if="loading">載入報表資料中…</template>
-        <template v-else-if="!error">依日、週、月與出貨倉庫統計有效訂單銷售表現（已排除取消訂單）</template>
+        <template v-if="activeTab === 'sales'">
+          <template v-if="loading">載入報表資料中…</template>
+          <template v-else-if="!error">依日、週、月與出貨倉庫統計有效訂單銷售表現（已排除取消訂單）</template>
+        </template>
+        <template v-else>統計指定期間各商品銷售數量與銷售金額排行（已排除取消訂單）</template>
       </p>
     </div>
 
+    <!-- 頁籤切換 -->
+    <div class="mt-5 flex gap-2 border-b border-line" role="tablist" aria-label="銷售報表類型">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'sales'"
+        class="cursor-pointer border-b-2 px-4 py-2.5 text-sm font-medium transition-colors"
+        :class="
+          activeTab === 'sales'
+            ? 'border-primary text-primary'
+            : 'border-transparent text-muted hover:text-ink'
+        "
+        @click="switchTab('sales')"
+      >
+        銷售總覽
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'products'"
+        class="cursor-pointer border-b-2 px-4 py-2.5 text-sm font-medium transition-colors"
+        :class="
+          activeTab === 'products'
+            ? 'border-primary text-primary'
+            : 'border-transparent text-muted hover:text-ink'
+        "
+        @click="switchTab('products')"
+      >
+        商品銷售統計
+      </button>
+    </div>
+
+    <template v-if="activeTab === 'sales'">
     <!-- 週期與日期篩選 -->
     <form
       class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-white p-4"
@@ -302,5 +347,8 @@ onMounted(load)
         目前區間內沒有銷售資料
       </p>
     </template>
+    </template>
+
+    <AdminProductSalesPanel v-else />
   </section>
 </template>
