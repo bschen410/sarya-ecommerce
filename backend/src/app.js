@@ -5,6 +5,7 @@ import { adminDiscountsRouter } from './routes/adminDiscounts.js'
 import { adminOrdersRouter } from './routes/adminOrders.js'
 import { adminProductsRouter } from './routes/adminProducts.js'
 import { adminReportsRouter } from './routes/adminReports.js'
+import { adminReviewsRouter } from './routes/adminReviews.js'
 import { authRouter } from './routes/auth.js'
 import { cartRouter } from './routes/cart.js'
 import { categoriesRouter } from './routes/categories.js'
@@ -13,6 +14,7 @@ import { healthRouter } from './routes/health.js'
 import { memberOrdersRouter } from './routes/memberOrders.js'
 import { ordersRouter } from './routes/orders.js'
 import { productsRouter } from './routes/products.js'
+import { reviewsRouter } from './routes/reviews.js'
 
 export const app = express()
 
@@ -31,8 +33,10 @@ app.use('/api/addresses', addressesRouter)
 app.use('/api/checkout', checkoutRouter)
 app.use('/api/orders', ordersRouter)
 app.use('/api/me/orders', memberOrdersRouter)
+app.use('/api/reviews', reviewsRouter)
 app.use('/api/admin/orders', adminOrdersRouter)
 app.use('/api/admin/reports', adminReportsRouter)
+app.use('/api/admin/reviews', adminReviewsRouter)
 
 // 必須放在所有路由之後
 app.use(notFound)

@@ -116,7 +116,7 @@ memberOrdersRouter.get('/:id', async (req, res) => {
   // 他人訂單與不存在都回 404，不透露訂單是否存在
   if (!rows.length) throw new HttpError(404, '找不到訂單')
 
-  const [items, discounts, payments, shipments, logs] = await Promise.all([
+  const [items, discounts, payments, shipments, logs, reviews] = await Promise.all([
     // 拆倉的多列合併顯示；贈品單價為 0，自成一列
     pool.query(
       `SELECT oi.productid, oi.product_name, p.image, p.category, oi.unit_price, oi.discount_code,
@@ -160,10 +160,26 @@ memberOrdersRouter.get('/:id', async (req, res) => {
         ORDER BY changed_at ASC, log_id ASC`,
       [orderid],
     ),
+    pool.query(
+      `SELECT review_id, productid, rating, comment, created_at
+         FROM review
+        WHERE orderid = $1`,
+      [orderid],
+    ),
   ])
 
+  const reviewByProduct = new Map(
+    reviews.rows.map(({ productid, ...review }) => [productid, review]),
+  )
   const order = toNumbers(rows[0], ['subtotal', 'discount_amt', 'shipping_fee', 'tax', 'total'])
-  const orderItems = items.rows.map((row) => toNumbers(row, ['unit_price', 'item_subtotal']))
+  const orderItems = items.rows.map((row) => {
+    const review = reviewByProduct.get(row.productid) ?? null
+    return {
+      ...toNumbers(row, ['unit_price', 'item_subtotal']),
+      reviewed: review !== null,
+      review,
+    }
+  })
   const itemsTotal = round(orderItems.reduce((sum, item) => sum + item.item_subtotal, 0))
 
   res.json({

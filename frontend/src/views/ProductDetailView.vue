@@ -223,15 +223,35 @@ const formatDate = (value) => new Date(value).toLocaleDateString('zh-TW')
       <!-- 只有購買且訂單已結案的會員可評價（BR-019） -->
       <div v-else role="tabpanel" class="mt-6">
         <p v-if="!product.reviews.length" class="py-16 text-center text-sm text-muted">目前還沒有評價</p>
-        <ul v-else class="divide-y divide-line rounded-xl border border-line bg-white px-6">
-          <li v-for="review in product.reviews" :key="review.review_id" class="py-5 text-sm">
-            <p class="flex items-center gap-3">
-              <span class="text-amber-600" role="img" :aria-label="`${review.rating} 星`">{{ '★'.repeat(review.rating) }}{{ '☆'.repeat(5 - review.rating) }}</span>
-              <span class="text-xs text-muted">{{ formatDate(review.created_at) }}</span>
-            </p>
-            <p v-if="review.comment" class="mt-2 leading-6 whitespace-pre-line text-body">{{ review.comment }}</p>
-          </li>
-        </ul>
+        <div v-else class="space-y-5">
+          <div class="flex flex-wrap items-center gap-6 rounded-xl border border-line bg-white p-6">
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-4xl font-bold text-ink">{{ product.avgRating.toFixed(1) }}</span>
+              <span class="text-sm text-muted">/ 5.0</span>
+            </div>
+            <div>
+              <p
+                class="text-lg tracking-wide text-amber-600"
+                role="img"
+                :aria-label="`平均 ${product.avgRating.toFixed(1)} 星`"
+              >
+                {{ '★'.repeat(Math.round(product.avgRating)) }}{{ '☆'.repeat(5 - Math.round(product.avgRating)) }}
+              </p>
+              <p class="mt-0.5 text-xs text-muted">共 {{ product.reviewCount }} 則已驗證購買評價</p>
+            </div>
+          </div>
+
+          <ul class="divide-y divide-line rounded-xl border border-line bg-white px-6">
+            <li v-for="review in product.reviews" :key="review.review_id" class="py-5 text-sm">
+              <p class="flex items-center gap-3">
+                <span class="text-amber-600" role="img" :aria-label="`${review.rating} 星`">{{ '★'.repeat(review.rating) }}{{ '☆'.repeat(5 - review.rating) }}</span>
+                <span class="text-xs font-medium text-ink">{{ review.rating }} 分</span>
+                <span class="text-xs text-muted">{{ formatDate(review.created_at) }}</span>
+              </p>
+              <p v-if="review.comment" class="mt-2 leading-6 whitespace-pre-line text-body">{{ review.comment }}</p>
+            </li>
+          </ul>
+        </div>
       </div>
 
       <section v-if="related.length" class="mt-20">

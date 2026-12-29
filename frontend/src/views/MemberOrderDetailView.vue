@@ -1,8 +1,9 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { errorMessage } from '@/api/client'
 import { fetchMemberOrder } from '@/api/memberOrders'
+import { createReview } from '@/api/reviews'
 import AmountSummary from '@/components/AmountSummary.vue'
 import ProductThumb from '@/components/ProductThumb.vue'
 import {
@@ -19,6 +20,67 @@ const route = useRoute()
 const order = ref(null)
 const viewState = ref('loading') // loading / ready / not-found / error
 const error = ref(null)
+
+// 評價表單狀態（RVS-F-001、BR-019：僅限已結案訂單）
+const activeReviewItem = ref(null)
+const reviewForm = reactive({ rating: 5, comment: '' })
+const reviewSubmitting = ref(false)
+const reviewError = ref('')
+const reviewSuccess = ref('')
+
+const canReviewOrder = computed(() => order.value?.status === 'closed')
+
+// 同一商品若含贈品列，只在第一列顯示評價操作（每筆訂單同一商品僅能評價一次）
+function isReviewableRow(item, index) {
+  if (!order.value) return false
+  return order.value.items.findIndex((it) => it.productid === item.productid) === index
+}
+
+function openReviewForm(item) {
+  activeReviewItem.value = item
+  reviewForm.rating = 5
+  reviewForm.comment = ''
+  reviewError.value = ''
+  reviewSuccess.value = ''
+}
+
+function closeReviewForm() {
+  activeReviewItem.value = null
+  reviewError.value = ''
+}
+
+async function submitReview() {
+  if (!activeReviewItem.value || !order.value || reviewSubmitting.value) return
+  reviewSubmitting.value = true
+  reviewError.value = ''
+  try {
+    const created = await createReview({
+      orderid: order.value.orderid,
+      productid: activeReviewItem.value.productid,
+      rating: reviewForm.rating,
+      comment: reviewForm.comment,
+    })
+    for (const item of order.value.items) {
+      if (item.productid === activeReviewItem.value.productid) {
+        item.reviewed = true
+        item.review = {
+          review_id: created.review_id,
+          rating: created.rating,
+          comment: created.comment,
+          created_at: created.created_at,
+        }
+      }
+    }
+    reviewSuccess.value = `已完成「${activeReviewItem.value.product_name}」的商品評價！`
+    activeReviewItem.value = null
+  } catch (e) {
+    reviewError.value = errorMessage(e)
+  } finally {
+    reviewSubmitting.value = false
+  }
+}
+
+const starsText = (rating) => '★'.repeat(rating) + '☆'.repeat(5 - rating)
 
 const FLOW_STEPS = [
   { status: 'received', label: '訂單已接收' },
@@ -58,6 +120,9 @@ const atmDeadline = computed(() => {
 async function load() {
   viewState.value = 'loading'
   error.value = null
+  activeReviewItem.value = null
+  reviewError.value = ''
+  reviewSuccess.value = ''
   try {
     order.value = await fetchMemberOrder(route.params.id)
     viewState.value = 'ready'
@@ -196,9 +261,17 @@ watch(() => route.params.id, load)
 
           <!-- 訂購商品 -->
           <section class="overflow-hidden rounded-[10px] border border-line bg-white">
-            <div class="border-b border-line px-6 py-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-6 py-4">
               <h2 class="text-base font-bold">訂購商品（{{ order.items.length }} 項）</h2>
+              <p v-if="canReviewOrder" class="text-xs text-muted">訂單已結案，可針對購買商品撰寫評價</p>
             </div>
+            <p
+              v-if="reviewSuccess"
+              role="status"
+              class="border-b border-line bg-emerald-50 px-6 py-3 text-sm text-emerald-800"
+            >
+              {{ reviewSuccess }}
+            </p>
             <div class="overflow-x-auto">
               <table class="w-full border-collapse text-left text-sm">
                 <thead class="border-b border-line bg-page text-xs font-semibold text-muted">
@@ -207,6 +280,7 @@ watch(() => route.params.id, load)
                     <th class="px-4 py-2.5 text-right">單價</th>
                     <th class="px-4 py-2.5 text-right">數量</th>
                     <th class="px-6 py-2.5 text-right">小計</th>
+                    <th v-if="canReviewOrder" class="px-4 py-2.5 text-right">評價</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-line">
@@ -240,10 +314,111 @@ watch(() => route.params.id, load)
                     <td class="px-6 py-3.5 text-right font-medium text-ink">
                       {{ item.unit_price ? money(item.item_subtotal) : 'NT$0' }}
                     </td>
+                    <td v-if="canReviewOrder" class="px-4 py-3.5 text-right whitespace-nowrap">
+                      <template v-if="isReviewableRow(item, index)">
+                        <div v-if="item.reviewed && item.review" class="inline-flex flex-col items-end">
+                          <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                            已評價
+                          </span>
+                          <span
+                            class="mt-1 text-xs text-amber-600"
+                            role="img"
+                            :aria-label="`${item.review.rating} 星`"
+                          >
+                            {{ starsText(item.review.rating) }}
+                          </span>
+                        </div>
+                        <button
+                          v-else
+                          type="button"
+                          class="cursor-pointer rounded border border-primary px-3 py-1 text-xs font-medium text-primary hover:bg-primary hover:text-white"
+                          @click="openReviewForm(item)"
+                        >
+                          撰寫評價
+                        </button>
+                      </template>
+                      <span v-else class="text-xs text-muted">—</span>
+                    </td>
                   </tr>
                 </tbody>
               </table>
             </div>
+
+            <!-- 撰寫評價表單（RVS-F-001） -->
+            <form
+              v-if="activeReviewItem"
+              class="border-t border-line bg-page/60 p-6"
+              @submit.prevent="submitReview"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-ink">
+                  撰寫商品評價：{{ activeReviewItem.product_name }}
+                </h3>
+                <button
+                  type="button"
+                  class="cursor-pointer text-xs text-muted hover:text-ink"
+                  @click="closeReviewForm"
+                >
+                  取消
+                </button>
+              </div>
+
+              <div class="mt-4">
+                <p class="text-xs font-medium text-muted">評分（1～5 星）</p>
+                <div class="mt-1.5 flex items-center gap-1" role="radiogroup" aria-label="商品星等評分">
+                  <button
+                    v-for="star in 5"
+                    :key="star"
+                    type="button"
+                    role="radio"
+                    :aria-checked="reviewForm.rating === star"
+                    :aria-label="`${star} 星`"
+                    class="cursor-pointer text-2xl leading-none transition-transform hover:scale-110"
+                    :class="star <= reviewForm.rating ? 'text-amber-500' : 'text-gray-300'"
+                    @click="reviewForm.rating = star"
+                  >
+                    ★
+                  </button>
+                  <span class="ml-2 text-sm font-medium text-ink">{{ reviewForm.rating }} 星</span>
+                </div>
+              </div>
+
+              <div class="mt-4">
+                <label for="review-comment" class="block text-xs font-medium text-muted">
+                  評論內容（選填）
+                </label>
+                <textarea
+                  id="review-comment"
+                  v-model="reviewForm.comment"
+                  rows="3"
+                  maxlength="2000"
+                  placeholder="分享您的商品使用心得…"
+                  class="mt-1.5 w-full rounded-md border border-line-strong bg-white p-3 text-sm text-ink outline-none focus:border-primary"
+                />
+              </div>
+
+              <p v-if="reviewError" role="alert" class="mt-2 text-xs text-red-600">
+                {{ reviewError }}
+              </p>
+
+              <div class="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  class="h-9 cursor-pointer rounded-md border border-line-strong bg-white px-4 text-xs font-medium text-body hover:bg-page"
+                  :disabled="reviewSubmitting"
+                  @click="closeReviewForm"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  class="h-9 cursor-pointer rounded-md bg-primary px-4 text-xs font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  :disabled="reviewSubmitting"
+                >
+                  {{ reviewSubmitting ? '送出中…' : '送出評價' }}
+                </button>
+              </div>
+            </form>
           </section>
 
           <!-- 出貨與物流資訊 -->
