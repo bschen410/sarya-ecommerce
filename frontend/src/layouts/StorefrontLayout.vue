@@ -46,25 +46,70 @@ function logout() {
           <input v-model="keyword" type="search" placeholder="搜尋商品名稱、型號、品牌" aria-label="搜尋商品" class="flex-1 rounded-full bg-page px-5 py-2 text-sm" />
         </form>
 
-        <div class="flex items-center gap-4">
-          <RouterLink :to="{ name: 'quotation' }" class="text-sm font-medium text-ink hover:underline">線上估價</RouterLink>
-          <RouterLink :to="{ name: 'cart' }" aria-label="購物車" class="relative inline-flex">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+        <div class="flex items-center gap-3 text-sm">
+          <RouterLink
+            :to="{ name: 'quotation' }"
+            class="rounded-lg px-2.5 py-1.5 font-medium text-body transition-colors hover:bg-page hover:text-ink"
+          >
+            線上估價
+          </RouterLink>
+          <RouterLink
+            :to="{ name: 'cart' }"
+            aria-label="購物車"
+            title="購物車"
+            class="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-white text-ink transition-colors hover:border-ink hover:bg-page"
+          >
+            <svg
+              class="h-[18px] w-[18px] shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M6 7h12l-1 13H7L6 7z" />
+              <path d="M9 7V6a3 3 0 0 1 6 0v1" />
             </svg>
-            <span v-if="cart.count" class="absolute -top-2 -right-2">{{ cart.count > 99 ? '99+' : cart.count }}</span>
+            <span
+              v-if="cart.count"
+              class="absolute -top-1.5 -right-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white"
+            >
+              {{ cart.count > 99 ? '99+' : cart.count }}
+            </span>
           </RouterLink>
 
           <template v-if="auth.isLoggedIn">
-            <RouterLink v-if="auth.isStaff" :to="{ name: 'admin-dashboard' }">管理後台</RouterLink>
-            <RouterLink v-if="auth.roles.includes('customer')" :to="{ name: 'account' }">
+            <RouterLink
+              v-if="auth.isStaff"
+              :to="{ name: 'admin-dashboard' }"
+              class="rounded-lg px-2.5 py-1.5 font-medium text-body transition-colors hover:bg-page hover:text-ink"
+            >
+              管理後台
+            </RouterLink>
+            <RouterLink
+              v-if="auth.roles.includes('customer')"
+              :to="{ name: 'account' }"
+              class="rounded-lg px-2.5 py-1.5 font-medium text-ink transition-colors hover:bg-page"
+            >
               {{ auth.user?.name || '會員中心' }}
             </RouterLink>
-            <button type="button" @click="logout">登出</button>
+            <button
+              type="button"
+              class="cursor-pointer rounded-lg border border-line-strong bg-white px-3 py-1.5 text-xs font-medium text-body transition-colors hover:border-ink hover:text-ink"
+              @click="logout"
+            >
+              登出
+            </button>
           </template>
-          <RouterLink v-else :to="{ name: 'login' }">登入 / 註冊</RouterLink>
+          <RouterLink
+            v-else
+            :to="{ name: 'login' }"
+            class="rounded-lg bg-ink px-3.5 py-1.5 font-medium text-white transition-opacity hover:opacity-90"
+          >
+            登入 / 註冊
+          </RouterLink>
         </div>
       </div>
 

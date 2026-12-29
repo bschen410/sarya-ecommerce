@@ -15,6 +15,8 @@ import {
   updateAdminSpecField,
 } from '@/api/adminCatalog'
 import { errorMessage } from '@/api/client'
+import TablePagination from '@/components/TablePagination.vue'
+import { usePagination } from '@/composables/usePagination'
 import { useCatalogStore } from '@/stores/catalog'
 
 const catalog = useCatalogStore()
@@ -35,6 +37,9 @@ const busyKey = ref(null)
 const categories = ref([])
 const brands = ref([])
 const specFields = ref([])
+const categoriesPagination = usePagination(categories)
+const brandsPagination = usePagination(brands)
+const specFieldsPagination = usePagination(specFields)
 const specCategoryFilter = ref('')
 
 const currentTabMeta = computed(() => TABS.find((t) => t.key === activeTab.value) ?? TABS[0])
@@ -422,7 +427,7 @@ onMounted(loadAll)
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
-            <tr v-for="c in categories" :key="c.code" class="hover:bg-page/60">
+            <tr v-for="c in categoriesPagination.paginatedItems.value" :key="c.code" class="hover:bg-page/60">
               <td class="px-4 py-3 font-mono text-xs text-ink">{{ c.code }}</td>
               <td class="px-4 py-3 font-medium text-ink">{{ c.name }}</td>
               <td class="px-4 py-3 text-muted">
@@ -455,6 +460,11 @@ onMounted(loadAll)
             </tr>
           </tbody>
         </table>
+        <TablePagination
+          v-model:page="categoriesPagination.page.value"
+          v-model:page-size="categoriesPagination.pageSize.value"
+          :total="categoriesPagination.total.value"
+        />
       </div>
     </div>
 
@@ -470,7 +480,7 @@ onMounted(loadAll)
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
-            <tr v-for="b in brands" :key="b.name" class="hover:bg-page/60">
+            <tr v-for="b in brandsPagination.paginatedItems.value" :key="b.name" class="hover:bg-page/60">
               <td class="px-4 py-3 font-medium text-ink">{{ b.name }}</td>
               <td class="px-4 py-3 text-right text-body">{{ b.product_count }}</td>
               <td class="px-4 py-3 text-right">
@@ -496,6 +506,11 @@ onMounted(loadAll)
             </tr>
           </tbody>
         </table>
+        <TablePagination
+          v-model:page="brandsPagination.page.value"
+          v-model:page-size="brandsPagination.pageSize.value"
+          :total="brandsPagination.total.value"
+        />
       </div>
     </div>
 
@@ -526,7 +541,7 @@ onMounted(loadAll)
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
-            <tr v-for="f in specFields" :key="f.field_id" class="hover:bg-page/60">
+            <tr v-for="f in specFieldsPagination.paginatedItems.value" :key="f.field_id" class="hover:bg-page/60">
               <td class="px-4 py-3 text-body">{{ f.category_name }} <span class="text-xs text-muted">({{ f.category }})</span></td>
               <td class="px-4 py-3 font-medium text-ink">{{ f.name }}</td>
               <td class="px-4 py-3 text-muted">{{ f.unit || '—' }}</td>
@@ -554,6 +569,11 @@ onMounted(loadAll)
             </tr>
           </tbody>
         </table>
+        <TablePagination
+          v-model:page="specFieldsPagination.page.value"
+          v-model:page-size="specFieldsPagination.pageSize.value"
+          :total="specFieldsPagination.total.value"
+        />
       </div>
       <p v-else class="rounded-lg border border-line bg-white py-10 text-center text-sm text-muted">
         此分類目前沒有規格欄位

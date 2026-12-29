@@ -12,10 +12,13 @@ import { useCatalogStore } from '@/stores/catalog'
 import { money } from '@/utils/price'
 import AdminProductModal from '@/components/AdminProductModal.vue'
 import ProductThumb from '@/components/ProductThumb.vue'
+import TablePagination from '@/components/TablePagination.vue'
+import { usePagination } from '@/composables/usePagination'
 
 const catalog = useCatalogStore()
 
 const products = ref([])
+const productsPagination = usePagination(products)
 const brands = ref([])
 const loading = ref(false)
 const error = ref(null)
@@ -250,7 +253,7 @@ onMounted(load)
           </tr>
         </thead>
         <tbody class="divide-y divide-line">
-          <tr v-for="p in products" :key="p.productid" class="hover:bg-page/60">
+          <tr v-for="p in productsPagination.paginatedItems.value" :key="p.productid" class="hover:bg-page/60">
             <td class="px-4 py-3">
               <div class="flex items-center gap-3">
                 <ProductThumb :product="p" class="h-11 w-11" />
@@ -314,6 +317,11 @@ onMounted(load)
           </tr>
         </tbody>
       </table>
+      <TablePagination
+        v-model:page="productsPagination.page.value"
+        v-model:page-size="productsPagination.pageSize.value"
+        :total="productsPagination.total.value"
+      />
     </div>
 
     <p v-else-if="!loading" class="mt-6 rounded-lg border border-line bg-white py-12 text-center text-sm text-muted">
