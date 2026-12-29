@@ -2,7 +2,7 @@
 import { api } from './client'
 import { toProduct } from './products'
 
-function toCart({ items, discounts }) {
+export function toCart({ items, discounts }) {
   return {
     items: items.map((row) => ({
       productid: row.productid,

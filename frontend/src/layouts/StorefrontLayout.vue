@@ -47,6 +47,7 @@ function logout() {
         </form>
 
         <div class="flex items-center gap-4">
+          <RouterLink :to="{ name: 'quotation' }" class="text-sm font-medium text-ink hover:underline">線上估價</RouterLink>
           <RouterLink :to="{ name: 'cart' }" aria-label="購物車" class="relative inline-flex">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
