@@ -14,6 +14,7 @@ const ADMIN_COMPONENTS = {
   'admin-sales-reports': () => import('@/views/admin/AdminSalesReportsView.vue'),
   'admin-stock-reports': () => import('@/views/admin/AdminStockReportsView.vue'),
   'admin-inventory': () => import('@/views/admin/AdminInventoryView.vue'),
+  'admin-storage-bins': () => import('@/views/admin/AdminStorageBinsView.vue'),
   'admin-inbound': () => import('@/views/admin/AdminInboundView.vue'),
   'admin-shipments': () => import('@/views/admin/AdminShipmentsView.vue'),
   'admin-stocktakes': () => import('@/views/admin/AdminStocktakesView.vue'),

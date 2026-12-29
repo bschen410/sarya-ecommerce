@@ -12,6 +12,7 @@ import { adminReportsRouter } from './routes/adminReports.js'
 import { adminReviewsRouter } from './routes/adminReviews.js'
 import { adminShipmentsRouter } from './routes/adminShipments.js'
 import { adminStocktakesRouter } from './routes/adminStocktakes.js'
+import { adminStorageBinsRouter } from './routes/adminStorageBins.js'
 import { adminUsersRouter } from './routes/adminUsers.js'
 import { adminWarehousesRouter } from './routes/adminWarehouses.js'
 import { authRouter } from './routes/auth.js'
@@ -54,6 +55,7 @@ app.use('/api/admin/inventory', adminInventoryRouter)
 app.use('/api/admin/inbound', adminInboundRouter)
 app.use('/api/admin/shipments', adminShipmentsRouter)
 app.use('/api/admin/stocktakes', adminStocktakesRouter)
+app.use('/api/admin/storage-bins', adminStorageBinsRouter)
 app.use('/api/admin', adminUsersRouter)
 
 // 必須放在所有路由之後
