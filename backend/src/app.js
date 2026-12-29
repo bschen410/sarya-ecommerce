@@ -1,6 +1,7 @@
 import express from 'express'
 import { errorHandler, notFound } from './middleware/errorHandler.js'
 import { addressesRouter } from './routes/addresses.js'
+import { adminDiscountsRouter } from './routes/adminDiscounts.js'
 import { adminOrdersRouter } from './routes/adminOrders.js'
 import { adminProductsRouter } from './routes/adminProducts.js'
 import { authRouter } from './routes/auth.js'
@@ -22,6 +23,7 @@ app.use('/api/auth', authRouter)
 app.use('/api/categories', categoriesRouter)
 app.use('/api/products', productsRouter)
 app.use('/api/admin/products', adminProductsRouter)
+app.use('/api/admin/discounts', adminDiscountsRouter)
 app.use('/api/cart', cartRouter)
 app.use('/api/addresses', addressesRouter)
 app.use('/api/checkout', checkoutRouter)
