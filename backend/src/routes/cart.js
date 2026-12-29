@@ -1,46 +1,15 @@
 import { Router } from 'express'
-import { findIssue, lockCart } from '../cart.js'
+import { findIssue, getCart, lockCart } from '../cart.js'
 import { pool, withTransaction } from '../db.js'
 import { HttpError } from '../errors.js'
 import { requireRole } from '../middleware/auth.js'
 import { MAX_QTY } from '../pricing.js'
-import { MAX_INT, parseId, PRODUCT_COLUMNS, PRODUCT_FROM, toProduct } from '../products.js'
+import { MAX_INT, parseId, PRODUCT_FROM } from '../products.js'
 
 // 購物車（SCS-F-001、SCS-F-002）。每支 API 都以 req.user.user_id 找購物車，只能存取自己的（WMBS-N-503）。
 // 新增、修改、移除後都回傳整台購物車，前端不必再查一次。
 export const cartRouter = Router()
 cartRouter.use(requireRole('customer'))
-
-async function getCart(customerId) {
-  const [items, discounts] = await Promise.all([
-    pool.query(
-      `SELECT ${PRODUCT_COLUMNS}, p.status, ci.quantity
-       ${PRODUCT_FROM}
-         JOIN cart_item ci ON ci.productid = p.productid
-         JOIN cart c ON c.cart_id = ci.cart_id
-        WHERE c.customer_id = $1
-        ORDER BY ci.added_at, ci.productid`,
-      [customerId],
-    ),
-    // 進行中的免運與季節折扣，供購物車提示「再買多少可享優惠」；特價已算在商品的 sale_price
-    pool.query(
-      `SELECT code, type, description, COALESCE(threshold, 0) AS threshold, rate
-         FROM discount
-        WHERE type IN ('shipping', 'seasonal')
-          AND CURRENT_DATE BETWEEN start_date AND end_date
-        ORDER BY type DESC, code`,
-    ),
-  ])
-
-  return {
-    items: items.rows.map(({ status, ...row }) => ({ ...toProduct(row), issue: findIssue({ status, ...row }) })),
-    discounts: discounts.rows.map((row) => ({
-      ...row,
-      threshold: Number(row.threshold),
-      rate: row.rate === null ? null : Number(row.rate),
-    })),
-  }
-}
 
 function parseQuantity(value) {
   if (!Number.isInteger(value) || value < 1 || value > MAX_INT) throw new HttpError(400, '數量必須是正整數')

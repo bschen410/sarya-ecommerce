@@ -13,6 +13,7 @@ import { healthRouter } from './routes/health.js'
 import { memberOrdersRouter } from './routes/memberOrders.js'
 import { ordersRouter } from './routes/orders.js'
 import { productsRouter } from './routes/products.js'
+import { quotationRouter } from './routes/quotation.js'
 
 export const app = express()
 
@@ -24,6 +25,7 @@ app.use('/api/health', healthRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/categories', categoriesRouter)
 app.use('/api/products', productsRouter)
+app.use('/api/quotation', quotationRouter)
 app.use('/api/admin/products', adminProductsRouter)
 app.use('/api/admin/discounts', adminDiscountsRouter)
 app.use('/api/cart', cartRouter)

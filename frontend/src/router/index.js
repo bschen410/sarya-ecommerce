@@ -40,6 +40,7 @@ export const routes = [
       { path: '', name: 'home', component: () => import('@/views/HomeView.vue') },
       { path: 'products', name: 'products', component: () => import('@/views/ProductListView.vue'), meta: { title: '商品列表' } },
       { path: 'products/:id', name: 'product-detail', component: () => import('@/views/ProductDetailView.vue'), meta: { title: '商品詳情' } },
+      { path: 'quotation', name: 'quotation', component: () => import('@/views/QuotationView.vue'), meta: { title: '線上估價' } },
       {
         path: 'cart',
         name: 'cart',

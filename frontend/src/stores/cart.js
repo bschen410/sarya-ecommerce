@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { addCartItem, fetchCart, removeCartItem, updateCartItem } from '@/api/cart'
+import { addQuotationToCart } from '@/api/quotation'
 import { useAuthStore } from '@/stores/auth'
 
 // 購物車存在後端（SCS-F-001），這裡只保留最後一次 API 回傳的內容
@@ -51,6 +52,7 @@ export const useCartStore = defineStore('cart', () => {
 
   // 失敗時丟出 ApiError，由呼叫的頁面顯示訊息
   const addItem = (productid, qty) => change(() => addCartItem(productid, qty))
+  const addBatch = (batchItems) => change(() => addQuotationToCart(batchItems))
   const setQty = (productid, qty) => change(() => updateCartItem(productid, qty))
   const removeItem = (productid) => change(() => removeCartItem(productid))
   const qtyOf = (productid) => items.value.find((item) => item.productid === productid)?.qty ?? 0
@@ -67,5 +69,5 @@ export const useCartStore = defineStore('cart', () => {
     { immediate: true, flush: 'sync' },
   )
 
-  return { items, discounts, status, busy, count, load, addItem, setQty, removeItem, qtyOf }
+  return { items, discounts, status, busy, count, load, addItem, addBatch, setQty, removeItem, qtyOf }
 })
