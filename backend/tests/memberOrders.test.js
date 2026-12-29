@@ -1,5 +1,5 @@
 import request from 'supertest'
-import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { app } from '../src/app.js'
 import { pool } from '../src/db.js'
 import { signToken } from '../src/middleware/auth.js'
@@ -45,12 +45,48 @@ async function placeTestOrder({ userId = MEMBER01, products = { 15: 1 }, payment
   return created.body
 }
 
+let initialMaxOrderId = 0
+let initialMaxCoinLogId = 0
+let initialReserved = []
+let initialMember01Total = 0
+let initialMember01Received = 0
+let initialMember01Processing = 0
+
+beforeAll(async () => {
+  const [{ rows: oRows }, { rows: cRows }, { rows: invRows }, { rows: mRows }] = await Promise.all([
+    pool.query('SELECT COALESCE(MAX(orderid), 0)::int AS max_id FROM orders'),
+    pool.query('SELECT COALESCE(MAX(log_id), 0)::int AS max_id FROM coin_log'),
+    pool.query('SELECT storeid, productid, reserved_qty FROM inventory WHERE reserved_qty > 0'),
+    pool.query(
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE status = 'received')::int AS received,
+              COUNT(*) FILTER (WHERE status = 'processing')::int AS processing
+         FROM orders
+        WHERE customer_id = $1`,
+      [MEMBER01],
+    ),
+  ])
+  initialMaxOrderId = oRows[0].max_id
+  initialMaxCoinLogId = cRows[0].max_id
+  initialReserved = invRows
+  initialMember01Total = mRows[0].total
+  initialMember01Received = mRows[0].received
+  initialMember01Processing = mRows[0].processing
+})
+
 afterEach(async () => {
-  for (const table of ['coin_log', 'shipment', 'payment', 'order_log', 'order_discount', 'order_item', 'orders']) {
-    await pool.query(`DELETE FROM ${table}`)
+  await pool.query('DELETE FROM coin_log WHERE log_id > $1', [initialMaxCoinLogId])
+  for (const table of ['shipment', 'payment', 'order_log', 'order_discount', 'order_item', 'orders']) {
+    await pool.query(`DELETE FROM ${table} WHERE orderid > $1`, [initialMaxOrderId])
   }
   await pool.query('DELETE FROM cart_item')
   await pool.query('UPDATE inventory SET reserved_qty = 0')
+  for (const row of initialReserved) {
+    await pool.query(
+      'UPDATE inventory SET reserved_qty = $1 WHERE storeid = $2 AND productid = $3',
+      [row.reserved_qty, row.storeid, row.productid],
+    )
+  }
   await pool.query('UPDATE customer SET sand_coin = CASE customer_id WHEN 6 THEN 500 WHEN 7 THEN 0 ELSE 120 END')
 })
 afterAll(() => pool.end())
@@ -78,7 +114,8 @@ describe('GET /api/me/orders 會員訂單列表（OMS-F-004、WMBS-F-008）', ()
 
     const res = await auth(request(app).get('/api/me/orders'), MEMBER01)
     expect(res.status).toBe(200)
-    expect(res.body.orders).toHaveLength(1)
+    const expectedTotal = initialMember01Total + 1
+    expect(res.body.orders).toHaveLength(expectedTotal)
     expect(res.body.orders[0]).toMatchObject({
       orderid: order1.orderid,
       status: 'received',
@@ -96,8 +133,8 @@ describe('GET /api/me/orders 會員訂單列表（OMS-F-004、WMBS-F-008）', ()
     expect(res.body.pagination).toEqual({
       page: 1,
       limit: 20,
-      total: 1,
-      total_pages: 1,
+      total: expectedTotal,
+      total_pages: Math.ceil(expectedTotal / 20),
     })
   })
 
@@ -114,22 +151,27 @@ describe('GET /api/me/orders 會員訂單列表（OMS-F-004、WMBS-F-008）', ()
 
     const onlyReceived = await auth(request(app).get('/api/me/orders').query({ status: 'received' }), MEMBER01)
     expect(onlyReceived.status).toBe(200)
-    expect(onlyReceived.body.orders.map((o) => o.orderid)).toEqual([orderA.orderid])
+    expect(onlyReceived.body.orders).toHaveLength(initialMember01Received + 1)
+    expect(onlyReceived.body.orders[0].orderid).toBe(orderA.orderid)
+    expect(onlyReceived.body.orders.every((o) => o.status === 'received')).toBe(true)
 
     const onlyProcessing = await auth(request(app).get('/api/me/orders').query({ status: 'processing' }), MEMBER01)
     expect(onlyProcessing.status).toBe(200)
-    expect(onlyProcessing.body.orders.map((o) => o.orderid)).toEqual([orderB.orderid])
+    expect(onlyProcessing.body.orders).toHaveLength(initialMember01Processing + 1)
+    expect(onlyProcessing.body.orders[0].orderid).toBe(orderB.orderid)
+    expect(onlyProcessing.body.orders.every((o) => o.status === 'processing')).toBe(true)
 
-    // 分頁：共 2 筆，每頁 1 筆，最新在前
+    // 分頁：每頁 1 筆，最新在前
+    const expectedTotal = initialMember01Total + 2
     const page1 = await auth(request(app).get('/api/me/orders').query({ page: '1', limit: '1' }), MEMBER01)
     expect(page1.status).toBe(200)
     expect(page1.body.orders.map((o) => o.orderid)).toEqual([orderB.orderid])
-    expect(page1.body.pagination).toEqual({ page: 1, limit: 1, total: 2, total_pages: 2 })
+    expect(page1.body.pagination).toEqual({ page: 1, limit: 1, total: expectedTotal, total_pages: expectedTotal })
 
     const page2 = await auth(request(app).get('/api/me/orders').query({ page: '2', limit: '1' }), MEMBER01)
     expect(page2.status).toBe(200)
     expect(page2.body.orders.map((o) => o.orderid)).toEqual([orderA.orderid])
-    expect(page2.body.pagination).toEqual({ page: 2, limit: 1, total: 2, total_pages: 2 })
+    expect(page2.body.pagination).toEqual({ page: 2, limit: 1, total: expectedTotal, total_pages: expectedTotal })
   })
 
   it('不合法的篩選或分頁參數回 400', async () => {
