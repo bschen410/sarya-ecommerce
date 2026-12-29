@@ -25,8 +25,8 @@ export const useCatalogStore = defineStore('catalog', () => {
   const error = ref(null)
 
   // GET /api/categories 回傳 category 列陣列；失敗時選單顯示錯誤，下次呼叫會重試
-  async function fetchCategories() {
-    if (loaded.value) return
+  async function fetchCategories(force = false) {
+    if (loaded.value && !force) return
     try {
       categories.value = buildCategoryTree(await api.get('/categories', { auth: false }))
       loaded.value = true

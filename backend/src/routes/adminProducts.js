@@ -100,12 +100,55 @@ async function ensureRefsExist(client, { brand, category }) {
   if (catRes && !catRes.rows.length) throw new HttpError(400, '找不到指定分類')
 }
 
-async function findAdminProduct(client, id) {
+async function findAdminProduct(client, id, { includeSpecs = false } = {}) {
   const { rows } = await client.query(
     `SELECT ${ADMIN_PRODUCT_COLUMNS} ${PRODUCT_FROM} WHERE p.productid = $1`,
     [id],
   )
-  return rows.length ? toAdminProduct(rows[0]) : null
+  if (!rows.length) return null
+  const product = toAdminProduct(rows[0])
+  if (!includeSpecs) return product
+  const specs = await client.query(
+    `SELECT f.field_id, f.name, ps.value, f.unit
+       FROM product_spec ps
+       JOIN spec_field f ON f.field_id = ps.field_id
+      WHERE ps.productid = $1
+      ORDER BY f.field_id`,
+    [id],
+  )
+  return { ...product, specs: specs.rows }
+}
+
+function parseSpecs(raw) {
+  if (raw === undefined) return undefined
+  if (!Array.isArray(raw)) throw new HttpError(400, 'specs 必須是陣列')
+  const seen = new Set()
+  const list = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') throw new HttpError(400, '規格項目格式錯誤')
+    const fieldId = parseId(String(item.field_id ?? ''), '規格欄位編號')
+    if (seen.has(fieldId)) throw new HttpError(400, '規格欄位不可重複')
+    seen.add(fieldId)
+    const value = parseOptionalText(item.value, '規格值', 200)
+    if (value !== null) list.push({ field_id: fieldId, value })
+  }
+  return list
+}
+
+async function saveProductSpecs(client, productid, specs) {
+  if (specs === undefined) return
+  if (specs.length) {
+    const fieldIds = specs.map((s) => s.field_id)
+    const { rows } = await client.query('SELECT field_id FROM spec_field WHERE field_id = ANY ($1::int[])', [fieldIds])
+    if (rows.length !== fieldIds.length) throw new HttpError(400, '找不到指定規格欄位')
+  }
+  await client.query('DELETE FROM product_spec WHERE productid = $1', [productid])
+  for (const spec of specs) {
+    await client.query(
+      'INSERT INTO product_spec (productid, field_id, value) VALUES ($1, $2, $3)',
+      [productid, spec.field_id, spec.value],
+    )
+  }
 }
 
 function parseFullPayload(body = {}) {
@@ -156,10 +199,10 @@ adminProductsRouter.get('/', async (req, res) => {
   })
 })
 
-// GET /api/admin/products/:id：單一商品（含下架商品）
+// GET /api/admin/products/:id：單一商品（含下架商品與規格）
 adminProductsRouter.get('/:id', async (req, res) => {
   const id = parseId(req.params.id, '商品編號')
-  const product = await findAdminProduct(pool, id)
+  const product = await findAdminProduct(pool, id, { includeSpecs: true })
   if (!product) throw new HttpError(404, '找不到商品')
   res.json(product)
 })
@@ -167,27 +210,31 @@ adminProductsRouter.get('/:id', async (req, res) => {
 // POST /api/admin/products：新增商品（PCS-F-001）
 adminProductsRouter.post('/', async (req, res) => {
   const data = parseFullPayload(req.body)
+  const specs = parseSpecs(req.body?.specs)
   await ensureRefsExist(pool, { brand: data.brand, category: data.category })
 
   try {
-    const { rows } = await pool.query(
-      `INSERT INTO product (model, name, description, image, brand, category, price, warranty_months, sn_required, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-       RETURNING productid`,
-      [
-        data.model,
-        data.name,
-        data.description,
-        data.image,
-        data.brand,
-        data.category,
-        data.price,
-        data.warranty_months,
-        data.sn_required,
-        data.status,
-      ],
-    )
-    const created = await findAdminProduct(pool, rows[0].productid)
+    const created = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `INSERT INTO product (model, name, description, image, brand, category, price, warranty_months, sn_required, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING productid`,
+        [
+          data.model,
+          data.name,
+          data.description,
+          data.image,
+          data.brand,
+          data.category,
+          data.price,
+          data.warranty_months,
+          data.sn_required,
+          data.status,
+        ],
+      )
+      await saveProductSpecs(client, rows[0].productid, specs)
+      return findAdminProduct(client, rows[0].productid, { includeSpecs: true })
+    })
     res.status(201).json(created)
   } catch (err) {
     if (err.code === '23505') throw new HttpError(409, '商品型號已存在')
@@ -199,38 +246,43 @@ adminProductsRouter.post('/', async (req, res) => {
 adminProductsRouter.put('/:id', async (req, res) => {
   const id = parseId(req.params.id, '商品編號')
   const data = parseFullPayload(req.body)
+  const specs = parseSpecs(req.body?.specs)
   await ensureRefsExist(pool, { brand: data.brand, category: data.category })
 
   try {
-    const { rowCount } = await pool.query(
-      `UPDATE product
-          SET model = $1, name = $2, description = $3, image = $4,
-              brand = $5, category = $6, price = $7, warranty_months = $8,
-              sn_required = $9, status = $10
-        WHERE productid = $11`,
-      [
-        data.model,
-        data.name,
-        data.description,
-        data.image,
-        data.brand,
-        data.category,
-        data.price,
-        data.warranty_months,
-        data.sn_required,
-        data.status,
-        id,
-      ],
-    )
-    if (!rowCount) throw new HttpError(404, '找不到商品')
-    res.json(await findAdminProduct(pool, id))
+    const updated = await withTransaction(async (client) => {
+      const { rowCount } = await client.query(
+        `UPDATE product
+            SET model = $1, name = $2, description = $3, image = $4,
+                brand = $5, category = $6, price = $7, warranty_months = $8,
+                sn_required = $9, status = $10
+          WHERE productid = $11`,
+        [
+          data.model,
+          data.name,
+          data.description,
+          data.image,
+          data.brand,
+          data.category,
+          data.price,
+          data.warranty_months,
+          data.sn_required,
+          data.status,
+          id,
+        ],
+      )
+      if (!rowCount) throw new HttpError(404, '找不到商品')
+      await saveProductSpecs(client, id, specs)
+      return findAdminProduct(client, id, { includeSpecs: true })
+    })
+    res.json(updated)
   } catch (err) {
     if (err.code === '23505') throw new HttpError(409, '商品型號已存在')
     throw err
   }
 })
 
-// PATCH /api/admin/products/:id：局部更新商品（例如快速切換上下架狀態）
+// PATCH /api/admin/products/:id：局部更新商品（例如快速切換上下架狀態或更新規格）
 adminProductsRouter.patch('/:id', async (req, res) => {
   const id = parseId(req.params.id, '商品編號')
   const body = req.body ?? {}
@@ -261,17 +313,28 @@ adminProductsRouter.patch('/:id', async (req, res) => {
   if ('sn_required' in body) add('sn_required', parseBoolean(body.sn_required, '序號追蹤'))
   if ('status' in body) add('status', parseStatus(body.status, null))
 
-  if (!updates.length) throw new HttpError(400, '請提供要更新的欄位')
+  const specs = 'specs' in body ? parseSpecs(body.specs) : undefined
+
+  if (!updates.length && specs === undefined) throw new HttpError(400, '請提供要更新的欄位')
   await ensureRefsExist(pool, { brand: checkBrand, category: checkCategory })
 
   try {
-    values.push(id)
-    const { rowCount } = await pool.query(
-      `UPDATE product SET ${updates.join(', ')} WHERE productid = $${values.length}`,
-      values,
-    )
-    if (!rowCount) throw new HttpError(404, '找不到商品')
-    res.json(await findAdminProduct(pool, id))
+    const updated = await withTransaction(async (client) => {
+      if (updates.length) {
+        values.push(id)
+        const { rowCount } = await client.query(
+          `UPDATE product SET ${updates.join(', ')} WHERE productid = $${values.length}`,
+          values,
+        )
+        if (!rowCount) throw new HttpError(404, '找不到商品')
+      } else {
+        const exists = await client.query('SELECT 1 FROM product WHERE productid = $1', [id])
+        if (!exists.rows.length) throw new HttpError(404, '找不到商品')
+      }
+      await saveProductSpecs(client, id, specs)
+      return findAdminProduct(client, id, { includeSpecs: true })
+    })
+    res.json(updated)
   } catch (err) {
     if (err.code === '23505') throw new HttpError(409, '商品型號已存在')
     throw err
