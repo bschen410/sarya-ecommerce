@@ -159,4 +159,53 @@ describe('會員訂單明細 MemberOrderDetailView（OMS-F-004、WMBS-N-108）',
     const wrapper = await mountAt('/account/orders/999', MemberOrderDetailView)
     expect(wrapper.text()).toContain('找不到訂單')
   })
+
+  it.each(['received', 'processing'])('狀態為 %s 時顯示取消訂單按鈕，確認後呼叫 API 並更新訂單狀態', async (status) => {
+    const cancellable = { ...structuredClone(sampleOrderDetail), status, shipments: [] }
+    const cancelled = {
+      ...structuredClone(cancellable),
+      status: 'cancelled',
+      payment: { ...cancellable.payment, status: 'refunded' },
+      logs: [
+        ...cancellable.logs,
+        { log_id: 99, old_status: status, new_status: 'cancelled', changed_at: '2026-12-29T07:00:00.000Z' },
+      ],
+    }
+
+    getSpy.mockImplementation(async (path) => {
+      if (path === '/me/orders/201') return cancellable
+      throw new ApiError(404, '找不到訂單')
+    })
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue(cancelled)
+
+    const wrapper = await mountAt('/account/orders/201', MemberOrderDetailView)
+    const cancelBtn = wrapper.findAll('button').find((b) => b.text() === '取消訂單')
+    expect(cancelBtn).toBeTruthy()
+
+    await cancelBtn.trigger('click')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('確認取消訂單 #201？')
+    expect(wrapper.text()).toContain('100 沙幣')
+
+    const confirmBtn = wrapper.findAll('button').find((b) => b.text() === '確認取消訂單')
+    await confirmBtn.trigger('click')
+    await flushPromises()
+
+    expect(postSpy).toHaveBeenCalledWith('/me/orders/201/cancel')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('訂單已取消，預扣庫存已釋放')
+    expect(wrapper.text()).toContain('已退還 100 沙幣')
+    expect(wrapper.text()).toContain('已取消')
+    expect(wrapper.findAll('button').some((b) => b.text() === '取消訂單')).toBe(false)
+  })
+
+  it.each(['shipping', 'closed', 'cancelled'])('狀態為 %s 時不顯示取消訂單按鈕', async (status) => {
+    getSpy.mockImplementation(async (path) => {
+      if (path === '/me/orders/201') return { ...structuredClone(sampleOrderDetail), status }
+      throw new ApiError(404, '找不到訂單')
+    })
+
+    const wrapper = await mountAt('/account/orders/201', MemberOrderDetailView)
+    expect(wrapper.findAll('button').some((b) => b.text() === '取消訂單')).toBe(false)
+  })
 })

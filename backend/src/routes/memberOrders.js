@@ -1,5 +1,6 @@
 import { Router } from 'express'
-import { pool } from '../db.js'
+import { lockCart } from '../cart.js'
+import { pool, withTransaction } from '../db.js'
 import { HttpError } from '../errors.js'
 import { requireRole } from '../middleware/auth.js'
 import { parseId } from '../products.js'
@@ -99,12 +100,9 @@ memberOrdersRouter.get('/', async (req, res) => {
   })
 })
 
-// GET /api/me/orders/:id：會員單筆訂單完整明細（含明細、付款、出貨、狀態歷程、折扣）
-memberOrdersRouter.get('/:id', async (req, res) => {
-  const orderid = parseId(req.params.id, '訂單編號')
-  if (orderid < 1) throw new HttpError(400, '訂單編號格式錯誤')
-  const customerId = req.user.user_id
+const CANCELLABLE_STATUSES = ['received', 'processing']
 
+async function getMemberOrder(customerId, orderid) {
   const { rows } = await pool.query(
     `SELECT orderid, order_time, status,
             recipient, recv_phone, ship_address, ship_method, payment_method,
@@ -182,7 +180,7 @@ memberOrdersRouter.get('/:id', async (req, res) => {
   })
   const itemsTotal = round(orderItems.reduce((sum, item) => sum + item.item_subtotal, 0))
 
-  res.json({
+  return {
     ...order,
     items_total: itemsTotal,
     seasonal_discount: round(order.discount_amt - (order.subtotal - itemsTotal)),
@@ -191,5 +189,89 @@ memberOrdersRouter.get('/:id', async (req, res) => {
     payment: payments.rows.length ? toNumbers(payments.rows[0], ['amount']) : null,
     shipments: shipments.rows,
     logs: logs.rows,
+  }
+}
+
+// GET /api/me/orders/:id：會員單筆訂單完整明細（含明細、付款、出貨、狀態歷程、折扣）
+memberOrdersRouter.get('/:id', async (req, res) => {
+  const orderid = parseId(req.params.id, '訂單編號')
+  if (orderid < 1) throw new HttpError(400, '訂單編號格式錯誤')
+  res.json(await getMemberOrder(req.user.user_id, orderid))
+})
+
+// POST /api/me/orders/:id/cancel：會員取消訂單並釋放預扣庫存（OMS-F-005、WMBS-F-009、BR-010）
+memberOrdersRouter.post('/:id/cancel', async (req, res) => {
+  const orderid = parseId(req.params.id, '訂單編號')
+  if (orderid < 1) throw new HttpError(400, '訂單編號格式錯誤')
+  const customerId = req.user.user_id
+
+  await withTransaction(async (client) => {
+    // 嚴格遵守 AGENTS.md 鎖定順序：cart -> customer -> orders -> inventory (productid, storeid)
+    // 避免與下單流程產生 deadlock
+    await lockCart(client, customerId)
+    await client.query('SELECT 1 FROM customer WHERE customer_id = $1 FOR UPDATE', [customerId])
+
+    const { rows } = await client.query(
+      'SELECT orderid, status, coin_used FROM orders WHERE orderid = $1 AND customer_id = $2 FOR UPDATE',
+      [orderid, customerId],
+    )
+    if (!rows.length) throw new HttpError(404, '找不到訂單')
+    const order = rows[0]
+
+    if (!CANCELLABLE_STATUSES.includes(order.status)) {
+      throw new HttpError(409, '只有「已接收」或「處理中」的訂單可以取消')
+    }
+
+    // 依 (productid, reserved_storeid) 彙總未出貨明細（含拆倉多列與買一送一贈品列），依序鎖定並釋放預扣庫存
+    const { rows: unshipped } = await client.query(
+      `SELECT productid, reserved_storeid AS storeid, SUM(quantity)::int AS quantity
+         FROM order_item
+        WHERE orderid = $1 AND ship_storeid IS NULL
+        GROUP BY productid, reserved_storeid
+        ORDER BY productid, reserved_storeid`,
+      [orderid],
+    )
+    for (const item of unshipped) {
+      await client.query(
+        'SELECT 1 FROM inventory WHERE productid = $1 AND storeid = $2 FOR UPDATE',
+        [item.productid, item.storeid],
+      )
+      const { rowCount } = await client.query(
+        `UPDATE inventory
+            SET reserved_qty = reserved_qty - $3
+          WHERE productid = $1 AND storeid = $2 AND reserved_qty >= $3`,
+        [item.productid, item.storeid, item.quantity],
+      )
+      if (!rowCount) {
+        throw new HttpError(409, '預扣庫存異常，無法取消訂單')
+      }
+    }
+
+    // 若有使用沙幣則退還並寫入 coin_log（BR-018）
+    if (order.coin_used > 0) {
+      await client.query(
+        'UPDATE customer SET sand_coin = sand_coin + $2 WHERE customer_id = $1',
+        [customerId, order.coin_used],
+      )
+      await client.query(
+        "INSERT INTO coin_log (customer_id, orderid, points, type) VALUES ($1, $2, $3, 'refund')",
+        [customerId, orderid, order.coin_used],
+      )
+    }
+
+    // 與後台取消一致：已付款紀錄更新為 refunded
+    await client.query(
+      "UPDATE payment SET status = 'refunded' WHERE orderid = $1 AND status = 'paid'",
+      [orderid],
+    )
+
+    // 狀態合法性亦由資料庫 trigger orders_status_transition 強制檢查（BR-010）
+    await client.query("UPDATE orders SET status = 'cancelled' WHERE orderid = $1", [orderid])
+    await client.query(
+      "INSERT INTO order_log (orderid, employee_id, old_status, new_status) VALUES ($1, NULL, $2, 'cancelled')",
+      [orderid, order.status],
+    )
   })
+
+  res.json(await getMemberOrder(customerId, orderid))
 })
