@@ -4,13 +4,16 @@ import { adminMenu } from '@/config/adminMenu'
 import StorefrontLayout from '@/layouts/StorefrontLayout.vue'
 import AdminLayout from '@/layouts/AdminLayout.vue'
 
+const ADMIN_COMPONENTS = {
+  'admin-dashboard': () => import('@/views/admin/DashboardView.vue'),
+  'admin-products': () => import('@/views/admin/AdminProductsView.vue'),
+}
+
 const adminChildren = adminMenu.flatMap((group) =>
   group.items.map((item) => ({
     path: item.path,
     name: item.name,
-    component: item.name === 'admin-dashboard'
-      ? () => import('@/views/admin/DashboardView.vue')
-      : () => import('@/views/admin/PlaceholderView.vue'),
+    component: ADMIN_COMPONENTS[item.name] ?? (() => import('@/views/admin/PlaceholderView.vue')),
     meta: { title: item.title, subsystem: item.subsystem, roles: item.roles },
   })),
 )
