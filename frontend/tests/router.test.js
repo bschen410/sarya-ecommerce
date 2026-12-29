@@ -60,6 +60,21 @@ describe('路由權限', () => {
     await router.push('/products?category=cpu')
     expect(router.currentRoute.value.name).toBe('products')
   })
+
+  it('會員訂單明細路由限會員本人登入存取', async () => {
+    await router.push('/account/orders/12')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/account/orders/12')
+
+    login(['sales'])
+    await router.push('/account/orders/12')
+    expect(router.currentRoute.value.name).toBe('forbidden')
+
+    login(['customer'])
+    await router.push('/account/orders/12')
+    expect(router.currentRoute.value.name).toBe('member-order-detail')
+    expect(router.currentRoute.value.params.id).toBe('12')
+  })
 })
 
 describe('商品詳情路由', () => {
