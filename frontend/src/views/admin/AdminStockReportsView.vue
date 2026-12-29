@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { getStockReport } from '@/api/adminReports'
 import { errorMessage } from '@/api/client'
 import AdminProductSalesPanel from '@/components/AdminProductSalesPanel.vue'
+import TablePagination from '@/components/TablePagination.vue'
+import { usePagination } from '@/composables/usePagination'
 import { money } from '@/utils/price'
 
 const activeTab = ref('stock') // 'stock' | 'products'
@@ -18,6 +20,7 @@ const summary = ref({
   low_stock_count: 0,
 })
 const rows = ref([])
+const rowsPagination = usePagination(rows)
 const lowStockItems = ref([])
 const loading = ref(false)
 const error = ref(null)
@@ -306,7 +309,7 @@ onMounted(loadStock)
             </thead>
             <tbody class="divide-y divide-line">
               <tr
-                v-for="row in rows"
+                v-for="row in rowsPagination.paginatedItems.value"
                 :key="`${row.storeid}-${row.productid}`"
                 class="hover:bg-page/60"
               >
@@ -355,6 +358,11 @@ onMounted(loadStock)
               </tr>
             </tbody>
           </table>
+          <TablePagination
+            v-model:page="rowsPagination.page.value"
+            v-model:page-size="rowsPagination.pageSize.value"
+            :total="rowsPagination.total.value"
+          />
         </div>
 
         <p

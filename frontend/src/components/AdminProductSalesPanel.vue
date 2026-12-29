@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { getProductSalesReport } from '@/api/adminReports'
 import { errorMessage } from '@/api/client'
+import TablePagination from '@/components/TablePagination.vue'
+import { usePagination } from '@/composables/usePagination'
 import { money } from '@/utils/price'
 
 const props = defineProps({
@@ -25,6 +27,7 @@ const summary = ref({
   total_revenue: 0,
 })
 const rows = ref([])
+const rowsPagination = usePagination(rows)
 const loading = ref(false)
 const error = ref(null)
 const dateError = ref('')
@@ -190,11 +193,13 @@ onMounted(load)
           </thead>
           <tbody class="divide-y divide-line">
             <tr
-              v-for="(row, index) in rows"
+              v-for="(row, index) in rowsPagination.paginatedItems.value"
               :key="row.productid"
               class="hover:bg-page/60"
             >
-              <td class="px-4 py-3 text-center font-semibold text-muted">{{ index + 1 }}</td>
+              <td class="px-4 py-3 text-center font-semibold text-muted">
+                {{ (rowsPagination.page.value - 1) * rowsPagination.pageSize.value + index + 1 }}
+              </td>
               <td class="px-4 py-3">
                 <p class="font-medium text-ink">{{ row.product_name }}</p>
                 <p v-if="row.model" class="text-xs text-muted">{{ row.model }}</p>
@@ -218,6 +223,11 @@ onMounted(load)
             </tr>
           </tbody>
         </table>
+        <TablePagination
+          v-model:page="rowsPagination.page.value"
+          v-model:page-size="rowsPagination.pageSize.value"
+          :total="rowsPagination.total.value"
+        />
       </div>
 
       <p
