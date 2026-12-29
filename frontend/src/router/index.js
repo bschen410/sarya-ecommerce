@@ -9,6 +9,7 @@ const ADMIN_COMPONENTS = {
   'admin-products': () => import('@/views/admin/AdminProductsView.vue'),
   'admin-orders': () => import('@/views/admin/AdminOrdersView.vue'),
   'admin-promotions': () => import('@/views/admin/AdminDiscountsView.vue'),
+  'admin-sales-reports': () => import('@/views/admin/AdminSalesReportsView.vue'),
 }
 
 const adminChildren = [
