@@ -31,15 +31,16 @@ function logout() {
 
 <template>
   <div class="flex min-h-screen flex-col bg-page">
-    <div class="bg-ink text-xs text-gray-300">
-      <div class="mx-auto flex max-w-[1200px] gap-8 py-2">
-        <span class="font-bold text-white">全站滿 NT$3,000 免運</span>
-        <span>年終慶｜滿 NT$20,000 整筆 9 折，代碼 SEASON90</span>
-        <span class="ml-auto">客服 02-2299-0000 週一至週五 09:00–18:00</span>
+    <div class="sticky top-0 z-40">
+      <div class="bg-ink text-xs text-gray-300">
+        <div class="mx-auto flex max-w-[1200px] gap-8 px-4 py-2">
+          <span class="font-bold text-white">全站滿 NT$3,000 免運</span>
+          <span>年終慶｜滿 NT$20,000 整筆 9 折，代碼 SEASON90</span>
+          <span class="ml-auto">客服 02-2299-0000 週一至週五 09:00–18:00</span>
+        </div>
       </div>
-    </div>
-    <header class="border-b border-line bg-white">
-      <div class="mx-auto flex max-w-[1200px] items-center gap-10 py-3">
+      <header class="border-b border-line bg-white/95 backdrop-blur-xs">
+        <div class="mx-auto flex max-w-[1200px] items-center gap-10 px-4 py-3">
         <RouterLink class="text-lg font-bold tracking-widest text-ink" :to="{ name: 'home' }">Sarya 沙亞</RouterLink>
 
         <form role="search" class="flex flex-1" @submit.prevent="search">
@@ -114,8 +115,9 @@ function logout() {
         </div>
       </div>
 
-      <CategoryMenu />
-    </header>
+        <CategoryMenu />
+      </header>
+    </div>
 
     <main class="flex-1">
       <!-- 以 path 當 key：/products/12 → /products/13 時重建頁面，狀態不會殘留；只改 query 時不重建 -->
