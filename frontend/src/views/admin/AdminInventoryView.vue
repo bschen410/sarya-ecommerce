@@ -6,6 +6,8 @@ import {
   fetchProductInventoryDistribution,
 } from '@/api/adminWms'
 import { errorMessage } from '@/api/client'
+import TablePagination from '@/components/TablePagination.vue'
+import { usePagination } from '@/composables/usePagination'
 
 const LOG_TYPE_LABELS = {
   inbound: '進貨入庫',
@@ -26,6 +28,7 @@ const warehouses = ref([])
 
 // 庫存總覽狀態
 const items = ref([])
+const itemsPagination = usePagination(items)
 const summary = ref({
   total_records: 0,
   total_on_hand: 0,
@@ -47,6 +50,7 @@ const invFilters = reactive({
 
 // 異動明細狀態
 const logs = ref([])
+const logsPagination = usePagination(logs)
 const logsLoading = ref(false)
 const logsError = ref(null)
 const logFilters = reactive({
@@ -327,7 +331,7 @@ onMounted(loadInventory)
           </thead>
           <tbody class="divide-y divide-line">
             <tr
-              v-for="row in items"
+              v-for="row in itemsPagination.paginatedItems.value"
               :key="`${row.storeid}-${row.productid}`"
               class="hover:bg-page/60"
             >
@@ -378,6 +382,11 @@ onMounted(loadInventory)
             </tr>
           </tbody>
         </table>
+        <TablePagination
+          v-model:page="itemsPagination.page.value"
+          v-model:page-size="itemsPagination.pageSize.value"
+          :total="itemsPagination.total.value"
+        />
       </div>
 
       <p v-else-if="!loading" class="mt-6 rounded-lg border border-line bg-white py-12 text-center text-sm text-muted">
@@ -468,7 +477,7 @@ onMounted(loadInventory)
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
-            <tr v-for="log in logs" :key="log.log_id" class="hover:bg-page/60">
+            <tr v-for="log in logsPagination.paginatedItems.value" :key="log.log_id" class="hover:bg-page/60">
               <td class="px-4 py-3 text-xs text-muted">{{ formatDateTime(log.logged_at) }}</td>
               <td class="px-4 py-3 text-body">{{ log.warehouse_name }}</td>
               <td class="px-4 py-3">
@@ -495,6 +504,11 @@ onMounted(loadInventory)
             </tr>
           </tbody>
         </table>
+        <TablePagination
+          v-model:page="logsPagination.page.value"
+          v-model:page-size="logsPagination.pageSize.value"
+          :total="logsPagination.total.value"
+        />
       </div>
 
       <p v-else-if="!logsLoading" class="mt-6 rounded-lg border border-line bg-white py-12 text-center text-sm text-muted">

@@ -29,8 +29,8 @@ function logout() {
 
 <template>
   <div class="flex min-h-screen bg-page text-ink">
-    <!-- 左側深色側邊欄 -->
-    <aside class="flex w-60 shrink-0 flex-col bg-ink text-[#e9edf1]">
+    <!-- 左側深色側邊欄（長頁面捲動時固定於視窗左側） -->
+    <aside class="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-ink text-[#e9edf1]">
       <RouterLink
         :to="{ name: 'admin-dashboard' }"
         class="flex h-16 items-center gap-2.5 border-b border-white/10 px-5 transition-opacity hover:opacity-90"

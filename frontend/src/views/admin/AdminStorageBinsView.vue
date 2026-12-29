@@ -9,6 +9,8 @@ import {
 } from '@/api/adminStorageBins'
 import { fetchAdminInventory } from '@/api/adminWms'
 import { errorMessage } from '@/api/client'
+import TablePagination from '@/components/TablePagination.vue'
+import { usePagination } from '@/composables/usePagination'
 
 const activeTab = ref('bins') // 'bins' | 'assign'
 
@@ -17,6 +19,7 @@ const warehouses = ref([])
 
 // 儲位維護狀態
 const bins = ref([])
+const binsPagination = usePagination(bins)
 const loading = ref(false)
 const error = ref(null)
 const notice = ref('')
@@ -47,6 +50,7 @@ const deletingBinId = ref(null)
 
 // 庫存儲位指派狀態
 const inventoryItems = ref([])
+const assignPagination = usePagination(inventoryItems)
 const allBinsByStore = ref({})
 const assignLoading = ref(false)
 const assignError = ref(null)
@@ -460,7 +464,7 @@ onMounted(loadBins)
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
-            <tr v-for="bin in bins" :key="bin.bin_id" class="hover:bg-page/60">
+            <tr v-for="bin in binsPagination.paginatedItems.value" :key="bin.bin_id" class="hover:bg-page/60">
               <td class="px-4 py-3 font-mono font-semibold text-ink">{{ bin.code }}</td>
               <td class="px-4 py-3 text-body">
                 {{ bin.warehouse_name }}
@@ -546,6 +550,11 @@ onMounted(loadBins)
             </tr>
           </tbody>
         </table>
+        <TablePagination
+          v-model:page="binsPagination.page.value"
+          v-model:page-size="binsPagination.pageSize.value"
+          :total="binsPagination.total.value"
+        />
       </div>
 
       <p v-else-if="!loading" class="mt-6 rounded-lg border border-line bg-white py-12 text-center text-sm text-muted">
@@ -632,7 +641,7 @@ onMounted(loadBins)
           </thead>
           <tbody class="divide-y divide-line">
             <tr
-              v-for="row in inventoryItems"
+              v-for="row in assignPagination.paginatedItems.value"
               :key="`${row.storeid}-${row.productid}`"
               class="hover:bg-page/60"
             >
@@ -674,6 +683,11 @@ onMounted(loadBins)
             </tr>
           </tbody>
         </table>
+        <TablePagination
+          v-model:page="assignPagination.page.value"
+          v-model:page-size="assignPagination.pageSize.value"
+          :total="assignPagination.total.value"
+        />
       </div>
 
       <p v-else-if="!assignLoading" class="mt-6 rounded-lg border border-line bg-white py-12 text-center text-sm text-muted">
