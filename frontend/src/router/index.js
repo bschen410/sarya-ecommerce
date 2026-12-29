@@ -63,6 +63,12 @@ export const routes = [
         component: () => import('@/views/AccountView.vue'),
         meta: { title: '會員中心', requiresAuth: true, roles: ['customer'] },
       },
+      {
+        path: 'account/orders/:id',
+        name: 'member-order-detail',
+        component: () => import('@/views/MemberOrderDetailView.vue'),
+        meta: { title: '訂單明細', requiresAuth: true, roles: ['customer'] },
+      },
       { path: 'forbidden', name: 'forbidden', component: () => import('@/views/ForbiddenView.vue'), meta: { title: '沒有權限' } },
       { path: ':pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue'), meta: { title: '找不到頁面' } },
     ],
