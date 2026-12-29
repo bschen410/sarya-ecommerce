@@ -3,6 +3,7 @@ import { errorHandler, notFound } from './middleware/errorHandler.js'
 import { accountRouter } from './routes/account.js'
 import { addressesRouter } from './routes/addresses.js'
 import { adminDiscountsRouter } from './routes/adminDiscounts.js'
+import { adminInboundRouter } from './routes/adminInbound.js'
 import { adminInventoryRouter } from './routes/adminInventory.js'
 import { adminOrdersRouter } from './routes/adminOrders.js'
 import { adminProductsRouter } from './routes/adminProducts.js'
@@ -46,6 +47,7 @@ app.use('/api/admin/reports', adminReportsRouter)
 app.use('/api/admin/reviews', adminReviewsRouter)
 app.use('/api/admin/warehouses', adminWarehousesRouter)
 app.use('/api/admin/inventory', adminInventoryRouter)
+app.use('/api/admin/inbound', adminInboundRouter)
 app.use('/api/admin', adminUsersRouter)
 
 // 必須放在所有路由之後
