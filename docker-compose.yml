@@ -21,6 +21,7 @@ services:
       # 只在資料庫是空的時候依檔名順序執行；新增 migration 時在這裡加一行
       - ./backend/db/migrations/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
       - ./backend/db/migrations/002_rules_views.sql:/docker-entrypoint-initdb.d/002_rules_views.sql:ro
+      - ./backend/db/migrations/003_sales_report_view.sql:/docker-entrypoint-initdb.d/003_sales_report_view.sql:ro
       - ./backend/db/seed.sql:/docker-entrypoint-initdb.d/999_seed.sql:ro
     healthcheck:
       # 用 TCP 檢查：初始化期間的暫時伺服器只開 socket，不會被誤判為已就緒
