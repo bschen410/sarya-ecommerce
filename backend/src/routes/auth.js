@@ -4,11 +4,10 @@ import { withTransaction } from '../db.js'
 import { HttpError } from '../errors.js'
 import { requireAuth, signToken } from '../middleware/auth.js'
 import { findUserById, findUserForLogin, toPublicUser } from '../users.js'
-import { ADDRESS, formatPhone, NAME, parseFields, PHONE, ZIP_CODE } from '../validation.js'
+import { ADDRESS, BCRYPT_COST, EMAIL, formatPhone, LOGINID, NAME, parseFields, PHONE, validatePassword, ZIP_CODE } from '../validation.js'
 
 export const authRouter = Router()
 
-const BCRYPT_COST = 10
 // 帳號不存在時也比對一次，避免從回應時間猜出帳號是否存在
 const DUMMY_HASH = bcrypt.hashSync('no-such-user', BCRYPT_COST)
 
@@ -38,9 +37,9 @@ authRouter.post('/login', async (req, res) => {
 
 // 各欄位的格式與錯誤訊息；前端 utils/validators.js 有相同規則，修改時要一起改
 const REGISTER_RULES = {
-  loginid: [/^[A-Za-z0-9_]{4,50}$/, '帳號須為 4 至 50 個英文、數字或底線'],
+  loginid: LOGINID,
   name: NAME,
-  email: [/^(?=.{1,255}$)[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Email 格式不正確'],
+  email: EMAIL,
   phone: PHONE,
   zip_code: ZIP_CODE,
   address: ADDRESS,
@@ -48,14 +47,7 @@ const REGISTER_RULES = {
 
 function parseRegistration(body = {}) {
   const data = parseFields(body, REGISTER_RULES)
-
-  const { password } = body
-  if (typeof password !== 'string' || !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(password)) {
-    throw new HttpError(400, '密碼至少 8 碼，且須包含大小寫英文與數字')
-  }
-  if (bcrypt.truncates(password)) throw new HttpError(400, '密碼過長') // bcrypt 只處理前 72 bytes
-
-  data.password = password
+  data.password = validatePassword(body.password)
   data.email = data.email.toLowerCase()
   data.phone = formatPhone(data.phone)
   return data
