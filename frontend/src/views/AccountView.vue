@@ -6,6 +6,7 @@ import {
   deleteAddress,
   fetchAddresses,
   fetchProfile,
+  getAccountCoins,
   updateAddress,
   updateProfile,
 } from '@/api/account'
@@ -31,6 +32,7 @@ const auth = useAuthStore()
 // ---------- 頂部區塊切換（預設顯示訂單列表，保留既有行為） ----------
 const SECTIONS = [
   { key: 'orders', label: '我的訂單' },
+  { key: 'coins', label: '沙幣紀錄' },
   { key: 'profile', label: '個人資料' },
   { key: 'password', label: '修改密碼' },
   { key: 'addresses', label: '收件地址' },
@@ -40,6 +42,7 @@ const activeSection = ref('orders')
 function selectSection(key) {
   if (activeSection.value === key) return
   activeSection.value = key
+  if (key === 'coins' && !coinsLoaded.value) loadCoins()
   if (key === 'profile' && !profileLoaded.value) loadProfile()
   if (key === 'addresses' && !addressesLoaded.value) loadAddresses()
 }
@@ -83,6 +86,58 @@ function itemSummary(order) {
   if (!order.first_item_name) return `共 ${order.item_count} 件商品`
   if (order.item_count <= 1) return order.first_item_name
   return `${order.first_item_name} 等共 ${order.item_count} 件商品`
+}
+
+// ---------- 沙幣紀錄（DPS-F-005、WMBS-F-010、BR-018） ----------
+const COIN_TYPE_OPTIONS = [
+  { value: '', label: '全部' },
+  { value: 'earn', label: '訂單回饋' },
+  { value: 'redeem', label: '結帳折抵' },
+  { value: 'refund', label: '取消退還' },
+]
+const COIN_TYPE_META = {
+  earn: { label: '訂單回饋', badgeClass: 'bg-emerald-50 text-stock' },
+  redeem: { label: '結帳折抵', badgeClass: 'bg-[#f3e9e6] text-sale' },
+  refund: { label: '取消退還', badgeClass: 'bg-sky-50 text-sky-700' },
+}
+
+const sandCoin = ref(0)
+const coinLogs = ref([])
+const selectedCoinType = ref('')
+const coinsLoaded = ref(false)
+const coinsLoading = ref(false)
+const coinsError = ref(null)
+
+async function loadCoins() {
+  coinsLoading.value = true
+  coinsError.value = null
+  try {
+    const res = await getAccountCoins({
+      type: selectedCoinType.value || undefined,
+    })
+    sandCoin.value = Number(res.sand_coin ?? 0)
+    coinLogs.value = res.logs ?? []
+    coinsLoaded.value = true
+  } catch (e) {
+    coinsError.value = e
+  } finally {
+    coinsLoading.value = false
+  }
+}
+
+function selectCoinType(type) {
+  if (selectedCoinType.value === type) return
+  selectedCoinType.value = type
+  loadCoins()
+}
+
+function coinTypeMeta(type) {
+  return COIN_TYPE_META[type] ?? { label: type, badgeClass: 'bg-page text-body' }
+}
+
+function formatCoinPoints(points) {
+  const n = Number(points)
+  return n > 0 ? `+${n}` : String(n)
 }
 
 // ---------- 個人資料（AMS-F-004） ----------
@@ -460,6 +515,102 @@ onMounted(() => load(1))
         </RouterLink>
       </div>
     </template>
+
+    <!-- ==================== 沙幣紀錄 ==================== -->
+    <section v-else-if="activeSection === 'coins'" class="mt-6">
+      <div class="rounded-[10px] border border-line bg-white p-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p class="text-xs text-muted">目前沙幣餘額</p>
+            <p class="mt-1 text-2xl font-bold text-ink">{{ sandCoin }} 點</p>
+          </div>
+          <p class="text-xs text-muted">
+            訂單結案後依實付金額自動回饋 1% 沙幣，結帳時 1 點可折抵 NT$1。
+          </p>
+        </div>
+      </div>
+
+      <!-- 異動類型篩選列 -->
+      <div class="mt-5 flex flex-wrap items-center gap-2" role="tablist" aria-label="沙幣異動類型篩選">
+        <button
+          v-for="opt in COIN_TYPE_OPTIONS"
+          :key="opt.value"
+          type="button"
+          role="tab"
+          :aria-selected="selectedCoinType === opt.value"
+          class="h-9 cursor-pointer rounded-full border px-4 text-sm font-medium transition-colors"
+          :class="
+            selectedCoinType === opt.value
+              ? 'border-ink bg-ink text-white'
+              : 'border-line-strong bg-white text-body hover:bg-page'
+          "
+          @click="selectCoinType(opt.value)"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+
+      <!-- 載入狀態 -->
+      <div v-if="coinsLoading && !coinsLoaded" role="status" class="mt-5 rounded-[10px] border border-line bg-white py-14 text-center text-sm text-muted">
+        載入沙幣紀錄中…
+      </div>
+
+      <!-- 錯誤狀態 -->
+      <div v-else-if="coinsError" role="alert" class="mt-5 rounded-[10px] border border-line bg-white py-12 text-center text-sm text-muted">
+        <p>{{ errorMessage(coinsError) }}</p>
+        <button type="button" class="mt-3 cursor-pointer text-ink underline" @click="loadCoins">
+          重新載入
+        </button>
+      </div>
+
+      <!-- 異動紀錄列表 -->
+      <div v-else-if="coinLogs.length" class="mt-5 overflow-x-auto rounded-[10px] border border-line bg-white">
+        <table class="w-full min-w-[540px] border-collapse text-left text-sm">
+          <thead class="border-b border-line bg-page text-xs font-medium text-muted">
+            <tr>
+              <th class="px-5 py-3">異動時間</th>
+              <th class="px-5 py-3">類型</th>
+              <th class="px-5 py-3">關聯訂單</th>
+              <th class="px-5 py-3 text-right">點數變動</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line">
+            <tr v-for="log in coinLogs" :key="log.log_id" class="hover:bg-page/60">
+              <td class="px-5 py-3.5 text-muted">{{ formatDateTime(log.created_at) }}</td>
+              <td class="px-5 py-3.5">
+                <span
+                  class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium"
+                  :class="coinTypeMeta(log.type).badgeClass"
+                >
+                  {{ coinTypeMeta(log.type).label }}
+                </span>
+              </td>
+              <td class="px-5 py-3.5">
+                <RouterLink
+                  v-if="log.orderid"
+                  :to="{ name: 'member-order-detail', params: { id: log.orderid } }"
+                  class="font-medium text-ink underline hover:opacity-80"
+                >
+                  訂單 #{{ log.orderid }}
+                </RouterLink>
+                <span v-else class="text-muted">—</span>
+              </td>
+              <td
+                class="px-5 py-3.5 text-right font-bold"
+                :class="log.points > 0 ? 'text-stock' : 'text-sale'"
+              >
+                {{ formatCoinPoints(log.points) }} 點
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 空狀態 -->
+      <div v-else class="mt-5 rounded-[10px] border border-line bg-white py-14 text-center text-sm text-muted">
+        {{ selectedCoinType ? '此類型目前沒有沙幣異動紀錄。' : '目前尚無沙幣異動紀錄。' }}
+      </div>
+    </section>
 
     <!-- ==================== 個人資料 ==================== -->
     <section v-else-if="activeSection === 'profile'" class="mt-6 max-w-xl">
