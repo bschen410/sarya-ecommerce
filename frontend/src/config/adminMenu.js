@@ -19,6 +19,7 @@ export const adminMenu = [
     group: '倉儲',
     items: [
       { name: 'admin-inventory', path: 'inventory', title: '庫存查詢', subsystem: 'WMS', roles: ['warehouse'] },
+      { name: 'admin-storage-bins', path: 'storage-bins', title: '儲位維護', subsystem: 'WMS', roles: ['warehouse'] },
       { name: 'admin-inbound', path: 'inbound', title: '進貨入庫', subsystem: 'WMS', roles: ['warehouse'] },
       { name: 'admin-shipments', path: 'shipments', title: '揀貨出貨', subsystem: 'WMS', roles: ['warehouse'] },
       { name: 'admin-stocktakes', path: 'stocktakes', title: '盤點', subsystem: 'WMS', roles: ['warehouse'] },
