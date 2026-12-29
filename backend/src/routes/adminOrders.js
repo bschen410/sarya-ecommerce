@@ -171,6 +171,16 @@ adminOrdersRouter.patch('/:id/status', async (req, res) => {
       throw new HttpError(400, '訂單已經是此狀態')
     }
 
+    if (nextStatus === 'cancelled') {
+      const { rows: shippedRows } = await client.query(
+        'SELECT 1 FROM order_item WHERE orderid = $1 AND ship_storeid IS NOT NULL LIMIT 1',
+        [id],
+      )
+      if (shippedRows.length) {
+        throw new HttpError(409, '訂單已有部分商品出貨，無法取消')
+      }
+    }
+
     // 狀態合法性交由資料庫 trigger orders_status_transition 強制檢查（BR-010 -> P0001 -> 409）
     await client.query('UPDATE orders SET status = $2 WHERE orderid = $1', [id, nextStatus])
 

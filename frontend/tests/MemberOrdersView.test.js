@@ -159,4 +159,90 @@ describe('會員訂單明細 MemberOrderDetailView（OMS-F-004、WMBS-N-108）',
     const wrapper = await mountAt('/account/orders/999', MemberOrderDetailView)
     expect(wrapper.text()).toContain('找不到訂單')
   })
+
+  it.each(['received', 'processing'])('狀態為 %s 時顯示取消訂單按鈕，確認後呼叫 API 並更新訂單狀態', async (status) => {
+    const cancellable = { ...structuredClone(sampleOrderDetail), status, shipments: [] }
+    const cancelled = {
+      ...structuredClone(cancellable),
+      status: 'cancelled',
+      payment: { ...cancellable.payment, status: 'refunded' },
+      logs: [
+        ...cancellable.logs,
+        { log_id: 99, old_status: status, new_status: 'cancelled', changed_at: '2026-12-29T07:00:00.000Z' },
+      ],
+    }
+
+    getSpy.mockImplementation(async (path) => {
+      if (path === '/me/orders/201') return cancellable
+      throw new ApiError(404, '找不到訂單')
+    })
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue(cancelled)
+
+    const wrapper = await mountAt('/account/orders/201', MemberOrderDetailView)
+    const cancelBtn = wrapper.findAll('button').find((b) => b.text() === '取消訂單')
+    expect(cancelBtn).toBeTruthy()
+
+    await cancelBtn.trigger('click')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('確認取消訂單 #201？')
+    expect(wrapper.text()).toContain('100 沙幣')
+
+    const confirmBtn = wrapper.findAll('button').find((b) => b.text() === '確認取消訂單')
+    await confirmBtn.trigger('click')
+    await flushPromises()
+
+    expect(postSpy).toHaveBeenCalledWith('/me/orders/201/cancel')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('訂單已取消，預扣庫存已釋放')
+    expect(wrapper.text()).toContain('已退還 100 沙幣')
+    expect(wrapper.text()).toContain('已取消')
+    expect(wrapper.findAll('button').some((b) => b.text() === '取消訂單')).toBe(false)
+  })
+
+  it.each(['shipping', 'closed', 'cancelled'])('狀態為 %s 時不顯示取消訂單按鈕', async (status) => {
+    getSpy.mockImplementation(async (path) => {
+      if (path === '/me/orders/201') return { ...structuredClone(sampleOrderDetail), status }
+      throw new ApiError(404, '找不到訂單')
+    })
+
+    const wrapper = await mountAt('/account/orders/201', MemberOrderDetailView)
+    expect(wrapper.findAll('button').some((b) => b.text() === '取消訂單')).toBe(false)
+  })
+
+  it('processing 但已有部分出貨紀錄時不顯示取消訂單按鈕；ATM 訂單取消後隱藏待付款提醒', async () => {
+    const partialShipped = {
+      ...structuredClone(sampleOrderDetail),
+      status: 'processing',
+      shipments: [{ shipment_id: 1, store_name: '台北物流中心', carrier: '黑貓宅急便', tracking_no: 'TCAT001', shipped_at: '2026-12-29T06:00:00.000Z' }],
+    }
+    getSpy.mockImplementation(async (path) => {
+      if (path === '/me/orders/201') return partialShipped
+      throw new ApiError(404, '找不到訂單')
+    })
+
+    const wrapper1 = await mountAt('/account/orders/201', MemberOrderDetailView)
+    expect(wrapper1.findAll('button').some((b) => b.text() === '取消訂單')).toBe(false)
+
+    const cancelledAtm = {
+      ...structuredClone(sampleOrderDetail),
+      status: 'cancelled',
+      payment_method: 'atm',
+      payment: {
+        payment_id: 2,
+        method: 'atm',
+        amount: 4688,
+        txn_no: '1234567890123456',
+        status: 'pending',
+        created_at: '2026-12-29T05:00:00.000Z',
+        paid_at: null,
+      },
+    }
+    getSpy.mockImplementation(async (path) => {
+      if (path === '/me/orders/201') return cancelledAtm
+      throw new ApiError(404, '找不到訂單')
+    })
+
+    const wrapper2 = await mountAt('/account/orders/201', MemberOrderDetailView)
+    expect(wrapper2.text()).not.toContain('待付款：請於期限內完成 ATM 轉帳')
+  })
 })
