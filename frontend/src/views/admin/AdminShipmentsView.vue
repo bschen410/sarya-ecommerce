@@ -186,7 +186,7 @@ function closeShipModal() {
 }
 
 async function submitShipment() {
-  if (!shipTarget.value) return
+  if (!shipTarget.value || shipSubmitting.value) return
   shipError.value = ''
 
   const carrier = shipForm.carrier.trim()
