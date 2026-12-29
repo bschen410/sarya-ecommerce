@@ -41,6 +41,9 @@ async function getAdminOrder(client, orderid) {
     `SELECT o.orderid, o.customer_id, o.order_time, o.status,
             o.recipient, o.recv_phone, o.ship_address, o.ship_method, o.payment_method,
             o.subtotal, o.discount_amt, o.coin_used, o.shipping_fee, o.tax, o.total,
+            (SELECT COALESCE(SUM(cl.points), 0)::int
+               FROM coin_log cl
+              WHERE cl.orderid = o.orderid AND cl.type = 'earn') AS earned_coins,
             u.name AS customer_name, u.loginid AS customer_loginid, u.email AS customer_email
        FROM orders o
        JOIN users u ON u.user_id = o.customer_id
@@ -90,7 +93,7 @@ async function getAdminOrder(client, orderid) {
     ),
   ])
 
-  const order = toNumbers(rows[0], ['subtotal', 'discount_amt', 'shipping_fee', 'tax', 'total'])
+  const order = toNumbers(rows[0], ['subtotal', 'discount_amt', 'coin_used', 'shipping_fee', 'tax', 'total', 'earned_coins'])
   return {
     ...order,
     items: items.rows.map((r) => toNumbers(r, ['unit_price', 'item_subtotal'])),
@@ -161,7 +164,7 @@ adminOrdersRouter.patch('/:id/status', async (req, res) => {
 
   await withTransaction(async (client) => {
     const { rows } = await client.query(
-      'SELECT orderid, customer_id, status, coin_used FROM orders WHERE orderid = $1 FOR UPDATE',
+      'SELECT orderid, customer_id, status, coin_used, total FROM orders WHERE orderid = $1 FOR UPDATE',
       [id],
     )
     if (!rows.length) throw new HttpError(404, '找不到訂單')
@@ -183,6 +186,23 @@ adminOrdersRouter.patch('/:id/status', async (req, res) => {
 
     // 狀態合法性交由資料庫 trigger orders_status_transition 強制檢查（BR-010 -> P0001 -> 409）
     await client.query('UPDATE orders SET status = $2 WHERE orderid = $1', [id, nextStatus])
+
+    // 訂單結案（shipping -> closed）自動回饋實付金額 1% 沙幣（無條件捨去，BR-018、DPS-F-005）
+    // 鎖定順序：orders -> customer，避免重複回饋或 deadlock
+    if (order.status === 'shipping' && nextStatus === 'closed') {
+      const earnedCoins = Math.floor(Number(order.total) / 100)
+      if (earnedCoins > 0) {
+        await client.query('SELECT 1 FROM customer WHERE customer_id = $1 FOR UPDATE', [order.customer_id])
+        await client.query(
+          'UPDATE customer SET sand_coin = sand_coin + $2 WHERE customer_id = $1',
+          [order.customer_id, earnedCoins],
+        )
+        await client.query(
+          "INSERT INTO coin_log (customer_id, orderid, points, type) VALUES ($1, $2, $3, 'earn')",
+          [order.customer_id, id, earnedCoins],
+        )
+      }
+    }
 
     // 若取消訂單（received / processing -> cancelled）：釋放預扣庫存並退還沙幣（OMS-F-005）
     // 鎖定順序比照下單：customer -> inventory (productid, storeid)

@@ -9,6 +9,7 @@ export const adminMenu = [
     group: '銷售',
     items: [
       { name: 'admin-products', path: 'products', title: '商品管理', subsystem: 'PCS', roles: ['sales'] },
+      { name: 'admin-catalog-meta', path: 'catalog-meta', title: '分類與規格', subsystem: 'PCS', roles: ['sales'] },
       { name: 'admin-orders', path: 'orders', title: '訂單管理', subsystem: 'OMS', roles: ['sales'] },
       { name: 'admin-promotions', path: 'promotions', title: '優惠活動', subsystem: 'DPS', roles: ['sales'] },
       { name: 'admin-reviews', path: 'reviews', title: '評價管理', subsystem: 'RVS', roles: ['sales'] },

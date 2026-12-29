@@ -123,4 +123,45 @@ describe('後台銷售報表（RPS-F-001、WMBS-F-018）', () => {
     const errWrapper = await mountView()
     expect(errWrapper.find('[role="alert"]').text()).toContain('報表載入失敗')
   })
+
+  it('可切換至商品銷售統計頁籤檢視各商品銷售排行（RPS-F-003）', async () => {
+    getSpy.mockImplementation(async (path, opts) => {
+      if (path === '/admin/reports/sales') {
+        return { ...structuredClone(sampleReport), period: opts?.query?.period ?? 'day' }
+      }
+      if (path === '/admin/reports/products') {
+        return {
+          from: null,
+          to: null,
+          category: null,
+          storeid: null,
+          sort: 'revenue_desc',
+          summary: { total_products: 1, total_qty: 3, total_revenue: 16470 },
+          rows: [
+            {
+              productid: 16,
+              model: 'MZ-V9P2T0BW',
+              product_name: 'Samsung 990 PRO 2TB SSD',
+              brand: 'Samsung',
+              category: 'ssd',
+              total_qty: 3,
+              paid_qty: 3,
+              gift_qty: 0,
+              order_count: 2,
+              total_revenue: 16470,
+            },
+          ],
+        }
+      }
+      throw new Error(`Unexpected GET ${path}`)
+    })
+
+    const wrapper = await mountView()
+    await wrapper.findAll('[role="tab"]').find((b) => b.text() === '商品銷售統計').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="product-sales-panel"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Samsung 990 PRO 2TB SSD')
+    expect(wrapper.text()).toContain('NT$16,470')
+  })
 })

@@ -7,10 +7,12 @@ import AdminLayout from '@/layouts/AdminLayout.vue'
 const ADMIN_COMPONENTS = {
   'admin-dashboard': () => import('@/views/admin/DashboardView.vue'),
   'admin-products': () => import('@/views/admin/AdminProductsView.vue'),
+  'admin-catalog-meta': () => import('@/views/admin/AdminCatalogMetaView.vue'),
   'admin-orders': () => import('@/views/admin/AdminOrdersView.vue'),
   'admin-promotions': () => import('@/views/admin/AdminDiscountsView.vue'),
   'admin-reviews': () => import('@/views/admin/AdminReviewsView.vue'),
   'admin-sales-reports': () => import('@/views/admin/AdminSalesReportsView.vue'),
+  'admin-stock-reports': () => import('@/views/admin/AdminStockReportsView.vue'),
   'admin-inventory': () => import('@/views/admin/AdminInventoryView.vue'),
   'admin-storage-bins': () => import('@/views/admin/AdminStorageBinsView.vue'),
   'admin-inbound': () => import('@/views/admin/AdminInboundView.vue'),
