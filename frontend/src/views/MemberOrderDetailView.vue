@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { errorMessage } from '@/api/client'
-import { fetchMemberOrder } from '@/api/memberOrders'
+import { cancelMemberOrder, fetchMemberOrder } from '@/api/memberOrders'
 import { createReview } from '@/api/reviews'
 import AmountSummary from '@/components/AmountSummary.vue'
 import ProductThumb from '@/components/ProductThumb.vue'
@@ -29,6 +29,45 @@ const reviewError = ref('')
 const reviewSuccess = ref('')
 
 const canReviewOrder = computed(() => order.value?.status === 'closed')
+
+// 取消訂單狀態（OMS-F-005、WMBS-F-009、BR-010：僅 received / processing 且尚未有部分出貨紀錄可取消）
+const canCancelOrder = computed(
+  () => ['received', 'processing'].includes(order.value?.status) && !(order.value?.shipments?.length),
+)
+const showCancelDialog = ref(false)
+const cancelling = ref(false)
+const cancelError = ref('')
+const cancelSuccess = ref('')
+
+function openCancelDialog() {
+  cancelError.value = ''
+  showCancelDialog.value = true
+}
+
+function closeCancelDialog() {
+  if (cancelling.value) return
+  showCancelDialog.value = false
+  cancelError.value = ''
+}
+
+async function confirmCancelOrder() {
+  if (!order.value || cancelling.value) return
+  cancelling.value = true
+  cancelError.value = ''
+  try {
+    const refundedCoins = order.value.coin_used
+    order.value = await cancelMemberOrder(order.value.orderid)
+    showCancelDialog.value = false
+    cancelSuccess.value =
+      refundedCoins > 0
+        ? `訂單已取消，預扣庫存已釋放，並已退還 ${refundedCoins} 沙幣。`
+        : '訂單已取消，預扣庫存已釋放。'
+  } catch (e) {
+    cancelError.value = errorMessage(e)
+  } finally {
+    cancelling.value = false
+  }
+}
 
 // 同一商品若含贈品列，只在第一列顯示評價操作（每筆訂單同一商品僅能評價一次）
 function isReviewableRow(item, index) {
@@ -113,7 +152,15 @@ const formattedTxnNo = computed(() => {
 
 const atmDeadline = computed(() => {
   const payment = order.value?.payment
-  if (!payment || payment.method !== 'atm' || payment.status !== 'pending' || !payment.created_at) return null
+  if (
+    order.value?.status === 'cancelled' ||
+    !payment ||
+    payment.method !== 'atm' ||
+    payment.status !== 'pending' ||
+    !payment.created_at
+  ) {
+    return null
+  }
   return formatDateTime(new Date(payment.created_at).getTime() + 24 * 60 * 60 * 1000)
 })
 
@@ -123,6 +170,9 @@ async function load() {
   activeReviewItem.value = null
   reviewError.value = ''
   reviewSuccess.value = ''
+  showCancelDialog.value = false
+  cancelError.value = ''
+  cancelSuccess.value = ''
   try {
     order.value = await fetchMemberOrder(route.params.id)
     viewState.value = 'ready'
@@ -176,11 +226,79 @@ watch(() => route.params.id, load)
           </div>
           <p class="mt-1.5 text-sm text-muted">訂購時間：{{ formatDateTime(order.order_time) }}</p>
         </div>
-        <div class="text-right">
-          <p class="text-xs text-muted">實付總額</p>
-          <p class="text-2xl font-bold">{{ money(order.total) }}</p>
+        <div class="flex flex-wrap items-center gap-4">
+          <button
+            v-if="canCancelOrder"
+            type="button"
+            class="h-9 cursor-pointer rounded-md border border-red-300 bg-white px-4 text-sm font-medium text-red-700 hover:bg-red-50"
+            @click="openCancelDialog"
+          >
+            取消訂單
+          </button>
+          <div class="text-right">
+            <p class="text-xs text-muted">實付總額</p>
+            <p class="text-2xl font-bold">{{ money(order.total) }}</p>
+          </div>
         </div>
       </header>
+
+      <!-- 取消訂單成功提示 -->
+      <p
+        v-if="cancelSuccess"
+        role="status"
+        class="mt-5 rounded-[10px] border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm text-emerald-800"
+      >
+        {{ cancelSuccess }}
+      </p>
+
+      <!-- 取消訂單確認對話框 -->
+      <div
+        v-if="showCancelDialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cancel-order-title"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        @click.self="closeCancelDialog"
+      >
+        <div class="w-full max-w-md rounded-[10px] border border-line bg-white p-6 shadow-lg">
+          <h2 id="cancel-order-title" class="text-lg font-bold text-ink">
+            確認取消訂單 #{{ order.orderid }}？
+          </h2>
+          <p class="mt-2 text-sm text-body">
+            取消後訂單無法復原，系統將自動釋放預扣庫存。
+          </p>
+          <ul class="mt-3 list-disc space-y-1 pl-5 text-xs text-muted">
+            <li v-if="order.coin_used > 0">
+              已折抵的 {{ order.coin_used }} 沙幣將退還至您的會員帳戶。
+            </li>
+            <li v-if="order.payment?.status === 'paid'">
+              已完成付款的紀錄將更新為已退款。
+            </li>
+            <li>若您仍需購買，請於取消後重新下單。</li>
+          </ul>
+          <p v-if="cancelError" role="alert" class="mt-3 rounded bg-red-50 px-3 py-2 text-xs text-red-700">
+            {{ cancelError }}
+          </p>
+          <div class="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              class="h-9 cursor-pointer rounded-md border border-line-strong bg-white px-4 text-sm font-medium text-body hover:bg-page disabled:opacity-50"
+              :disabled="cancelling"
+              @click="closeCancelDialog"
+            >
+              返回
+            </button>
+            <button
+              type="button"
+              class="h-9 cursor-pointer rounded-md bg-red-600 px-4 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              :disabled="cancelling"
+              @click="confirmCancelOrder"
+            >
+              {{ cancelling ? '取消中…' : '確認取消訂單' }}
+            </button>
+          </div>
+        </div>
+      </div>
 
       <!-- ATM 待付款提醒 -->
       <section
