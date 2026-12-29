@@ -45,3 +45,37 @@ export function validateRegistration(form) {
   errors.agreed = form.agreed ? '' : '請先同意服務條款與隱私權政策'
   return errors
 }
+
+export const validateProfile = (form) => ({
+  name: rules.name(form.name),
+  email: rules.email(form.email),
+  phone: rules.phone(form.phone),
+})
+
+export function validatePasswordChange(form) {
+  const currentError = form.current_password ? '' : '請輸入目前密碼'
+  const newError = rules.password(form.new_password)
+  const sameError =
+    !newError && form.current_password && form.new_password === form.current_password
+      ? '新密碼不可與目前密碼相同'
+      : ''
+  return {
+    current_password: currentError,
+    new_password: newError || sameError,
+    confirm: form.confirm && form.confirm === form.new_password ? '' : '兩次輸入的新密碼不一致',
+  }
+}
+
+export function validateEmployee(form, { isEdit = false, isAdmin = false } = {}) {
+  const errors = {
+    name: rules.name(form.name),
+    email: rules.email(form.email),
+    roles: !isAdmin && !form.roles?.length ? '請至少指派一個角色' : '',
+    storeid: form.roles?.includes('warehouse') && !form.storeid ? '倉管人員必須指派所屬倉庫' : '',
+  }
+  if (!isEdit) {
+    errors.loginid = rules.loginid(form.loginid)
+    errors.password = rules.password(form.password)
+  }
+  return errors
+}

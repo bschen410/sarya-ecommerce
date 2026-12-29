@@ -1,11 +1,15 @@
 import express from 'express'
 import { errorHandler, notFound } from './middleware/errorHandler.js'
+import { accountRouter } from './routes/account.js'
 import { addressesRouter } from './routes/addresses.js'
 import { adminDiscountsRouter } from './routes/adminDiscounts.js'
+import { adminInventoryRouter } from './routes/adminInventory.js'
 import { adminOrdersRouter } from './routes/adminOrders.js'
 import { adminProductsRouter } from './routes/adminProducts.js'
 import { adminReportsRouter } from './routes/adminReports.js'
 import { adminReviewsRouter } from './routes/adminReviews.js'
+import { adminUsersRouter } from './routes/adminUsers.js'
+import { adminWarehousesRouter } from './routes/adminWarehouses.js'
 import { authRouter } from './routes/auth.js'
 import { cartRouter } from './routes/cart.js'
 import { categoriesRouter } from './routes/categories.js'
@@ -14,6 +18,7 @@ import { healthRouter } from './routes/health.js'
 import { memberOrdersRouter } from './routes/memberOrders.js'
 import { ordersRouter } from './routes/orders.js'
 import { productsRouter } from './routes/products.js'
+import { quotationRouter } from './routes/quotation.js'
 import { reviewsRouter } from './routes/reviews.js'
 
 export const app = express()
@@ -26,9 +31,11 @@ app.use('/api/health', healthRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/categories', categoriesRouter)
 app.use('/api/products', productsRouter)
+app.use('/api/quotation', quotationRouter)
 app.use('/api/admin/products', adminProductsRouter)
 app.use('/api/admin/discounts', adminDiscountsRouter)
 app.use('/api/cart', cartRouter)
+app.use('/api/account', accountRouter)
 app.use('/api/addresses', addressesRouter)
 app.use('/api/checkout', checkoutRouter)
 app.use('/api/orders', ordersRouter)
@@ -37,6 +44,9 @@ app.use('/api/reviews', reviewsRouter)
 app.use('/api/admin/orders', adminOrdersRouter)
 app.use('/api/admin/reports', adminReportsRouter)
 app.use('/api/admin/reviews', adminReviewsRouter)
+app.use('/api/admin/warehouses', adminWarehousesRouter)
+app.use('/api/admin/inventory', adminInventoryRouter)
+app.use('/api/admin', adminUsersRouter)
 
 // 必須放在所有路由之後
 app.use(notFound)
