@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { adminMenu } from '@/config/adminMenu'
+import { getAdminIconPaths } from '@/config/adminIcons'
 
 const route = useRoute()
 const router = useRouter()
@@ -51,8 +52,20 @@ function logout() {
               v-for="item in group.items"
               :key="item.name"
               :to="{ name: item.name }"
-              class="admin-nav-link flex items-center rounded-lg px-3 py-2 text-sm text-[#c8d0d8] transition-colors hover:bg-white/8 hover:text-white"
+              class="admin-nav-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[#c8d0d8] transition-colors hover:bg-white/8 hover:text-white"
             >
+              <svg
+                class="h-4 w-4 shrink-0 opacity-80"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path v-for="(d, idx) in getAdminIconPaths(item.name)" :key="idx" :d="d" />
+              </svg>
               <span>{{ item.title }}</span>
             </RouterLink>
           </div>
