@@ -44,18 +44,47 @@ function getProduct(id, overrides) {
   }
 }
 
-// 只模擬分類與品牌篩選，其餘條件由後端測試負責；detail 可覆寫商品詳細的欄位。
+const gpuSpecFields = [
+  {
+    field_id: 14,
+    name: '顯存容量',
+    unit: 'GB',
+    values: [
+      { value: '16', count: 3 },
+      { value: '8', count: 1 },
+    ],
+  },
+]
+
+const productSpecValues = {
+  12: ['14:16'],
+  13: ['14:16'],
+  14: ['14:16'],
+  15: ['14:8'],
+}
+
+// 只模擬分類、品牌與規格篩選，其餘條件由後端測試負責；detail 可覆寫商品詳細的欄位。
 // 回傳 spy，可檢查送出的 query。
 export function mockProductApi({ detail } = {}) {
   return vi.spyOn(api, 'get').mockImplementation(async (path, { query = {} } = {}) => {
     if (path === '/categories') return categoryRows
     if (path !== '/products') return getProduct(path.replace('/products/', ''), detail)
     const inCategory = productRows.filter((p) => !query.category || p.category === query.category)
-    const selected = [query.brand ?? []].flat()
+    const selectedBrands = [query.brand ?? []].flat()
+    const selectedSpecs = [query.spec ?? []].flat().filter(Boolean)
     const names = [...new Set(inCategory.map((p) => p.brand))].sort()
+    const filtered = inCategory.filter((p) => {
+      if (selectedBrands.length && !selectedBrands.includes(p.brand)) return false
+      if (selectedSpecs.length) {
+        const specs = productSpecValues[p.productid] ?? []
+        if (!selectedSpecs.some((s) => specs.includes(s))) return false
+      }
+      return true
+    })
     return {
-      products: inCategory.filter((p) => !selected.length || selected.includes(p.brand)),
+      products: filtered,
       brands: names.map((name) => ({ name, count: inCategory.filter((p) => p.brand === name).length })),
+      spec_fields: query.category === 'gpu' ? gpuSpecFields : [],
     }
   })
 }

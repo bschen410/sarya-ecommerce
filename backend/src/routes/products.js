@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { pool } from '../db.js'
 import { HttpError } from '../errors.js'
 import { FINAL_PRICE } from '../pricing.js'
-import { parseId, PRODUCT_COLUMNS, PRODUCT_FROM, toProduct } from '../products.js'
+import { MAX_INT, parseId, PRODUCT_COLUMNS, PRODUCT_FROM, toProduct } from '../products.js'
 
 export const productsRouter = Router()
 
@@ -29,6 +29,60 @@ function priceParam(query, name) {
   return value
 }
 
+function parseSpecFilters(rawSpec) {
+  const entries = [rawSpec ?? []].flat()
+  const grouped = new Map()
+  for (const entry of entries) {
+    if (typeof entry !== 'string' || entry.includes('\0')) {
+      throw new HttpError(400, 'spec 格式錯誤，應為 field_id:value')
+    }
+    const trimmed = entry.trim()
+    if (!trimmed) continue
+    const sep = trimmed.indexOf(':')
+    if (sep <= 0) throw new HttpError(400, 'spec 格式錯誤，應為 field_id:value')
+    const fieldStr = trimmed.slice(0, sep)
+    const value = trimmed.slice(sep + 1).trim()
+    if (!/^[1-9]\d*$/.test(fieldStr) || Number(fieldStr) > MAX_INT || !value) {
+      throw new HttpError(400, 'spec 格式錯誤，應為 field_id:value')
+    }
+    const fieldId = Number(fieldStr)
+    if (!grouped.has(fieldId)) grouped.set(fieldId, new Set())
+    grouped.get(fieldId).add(value)
+  }
+  return [...grouped.entries()].map(([fieldId, values]) => [fieldId, [...values]])
+}
+
+// 同一規格欄位多值為 OR，不同規格欄位為 AND
+function buildSpecSql(specEntries, startIndex) {
+  const clauses = []
+  const params = []
+  let idx = startIndex
+  for (const [fieldId, values] of specEntries) {
+    clauses.push(
+      `EXISTS (SELECT 1 FROM product_spec ps WHERE ps.productid = p.productid AND ps.field_id = $${idx}::int AND ps.value = ANY ($${idx + 1}::text[]))`,
+    )
+    params.push(fieldId, values)
+    idx += 2
+  }
+  return {
+    sql: clauses.length ? `AND ${clauses.join(' AND ')}` : '',
+    params,
+  }
+}
+
+function groupSpecFields(rows) {
+  const fields = new Map()
+  for (const row of rows) {
+    let field = fields.get(row.field_id)
+    if (!field) {
+      field = { field_id: row.field_id, name: row.name, unit: row.unit, values: [] }
+      fields.set(row.field_id, field)
+    }
+    field.values.push({ value: row.value, count: row.count })
+  }
+  return [...fields.values()]
+}
+
 function parseFilters(query) {
   // 以空白分隔的每個詞都要符合，例如「ASUS 5070」；% _ \ 當成一般文字，不是萬用字元
   const terms = textParam(query, 'keyword')
@@ -49,10 +103,15 @@ function parseFilters(query) {
   const orderBy = SORTS.get(textParam(query, 'sort') ?? 'newest')
   if (!orderBy) throw new HttpError(400, `sort 必須是 ${[...SORTS.keys()].join('、')}`)
 
+  const specs = parseSpecFilters(query.spec)
+  const category = textParam(query, 'category')
+
   return {
     // 順序對應 FILTERED 的 $1～$5
-    params: [terms ?? null, textParam(query, 'category'), minPrice, maxPrice, inStock === 'true'],
+    params: [terms ?? null, category, minPrice, maxPrice, inStock === 'true'],
+    category,
     brands: brands.length ? brands : null,
+    specs,
     orderBy,
   }
 }
@@ -77,27 +136,53 @@ const FILTERED = `
 
 // GET /api/products：商品列表（WMBS-N-102、SFCS-F-001～003），只列上架商品
 productsRouter.get('/', async (req, res) => {
-  const { params, brands, orderBy } = parseFilters(req.query)
+  const { params, category, brands, specs, orderBy } = parseFilters(req.query)
 
-  const [products, brandCounts] = await Promise.all([
+  const productSpec = buildSpecSql(specs, 7)
+  const brandSpec = buildSpecSql(specs, 6)
+
+  const [products, brandCounts, specFieldRows] = await Promise.all([
     pool.query(
       `${CATEGORY_TREE}
        SELECT ${PRODUCT_COLUMNS} ${FILTERED}
           AND ($6::text[] IS NULL OR p.brand = ANY ($6::text[]))
+          ${productSpec.sql}
         ORDER BY ${orderBy}`,
-      [...params, brands],
+      [...params, brands, ...productSpec.params],
     ),
     // 品牌選項不受已勾選的品牌影響，否則勾一個之後就看不到其他品牌
     pool.query(
       `${CATEGORY_TREE}
        SELECT p.brand AS name, COUNT(*)::int AS count ${FILTERED}
+          ${brandSpec.sql}
         GROUP BY p.brand
         ORDER BY p.brand`,
-      params,
+      [...params, ...brandSpec.params],
     ),
+    // 選擇分類時提供該分類下上架商品的規格欄位與可選值（不受已勾選的規格影響，方便切換或複選）
+    category
+      ? pool.query(
+          `${CATEGORY_TREE},
+           filtered_products AS (
+             SELECT p.productid ${FILTERED}
+                AND ($6::text[] IS NULL OR p.brand = ANY ($6::text[]))
+           )
+           SELECT f.field_id, f.name, f.unit, ps.value, COUNT(DISTINCT fp.productid)::int AS count
+             FROM filtered_products fp
+             JOIN product_spec ps ON ps.productid = fp.productid
+             JOIN spec_field f ON f.field_id = ps.field_id
+            GROUP BY f.field_id, f.name, f.unit, ps.value
+            ORDER BY f.field_id, ps.value`,
+          [...params, brands],
+        )
+      : Promise.resolve({ rows: [] }),
   ])
 
-  res.json({ products: products.rows.map(toProduct), brands: brandCounts.rows })
+  res.json({
+    products: products.rows.map(toProduct),
+    brands: brandCounts.rows,
+    spec_fields: groupSpecFields(specFieldRows.rows),
+  })
 })
 
 // GET /api/products/:id：商品詳細（WMBS-N-103）；不存在或已下架回 404

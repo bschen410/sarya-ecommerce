@@ -135,6 +135,51 @@ describe('品牌、價格、庫存（SFCS-F-002）', () => {
   })
 })
 
+describe('規格值篩選與 spec_fields（SFCS-F-002）', () => {
+  it('選了分類時回傳該分類下上架商品的 spec_fields；未選分類回傳空陣列', async () => {
+    const allRes = await list()
+    expect(allRes.body.spec_fields).toEqual([])
+
+    const cpuRes = await list({ category: 'cpu' })
+    expect(cpuRes.status).toBe(200)
+    const socketField = cpuRes.body.spec_fields.find((f) => f.field_id === 1)
+    expect(socketField).toEqual({
+      field_id: 1,
+      name: '腳位',
+      unit: null,
+      values: [
+        { value: 'AM5', count: 2 },
+        { value: 'LGA1700', count: 1 },
+        { value: 'LGA1851', count: 1 },
+      ],
+    })
+  })
+
+  it('單一規格值篩選、同欄位多值為 OR、不同欄位為 AND', async () => {
+    // 單一規格：CPU 腳位 = AM5 → 商品 1, 2
+    expect(sortedIds(await list({ category: 'cpu', spec: '1:AM5' }))).toEqual([1, 2])
+
+    // 同欄位多值（OR）：CPU 腳位 = AM5 或 LGA1851 → 商品 1, 2, 3
+    expect(sortedIds(await list({ category: 'cpu', spec: ['1:AM5', '1:LGA1851'] }))).toEqual([1, 2, 3])
+
+    // 不同欄位（AND）：CPU 腳位 = AM5 且 核心數 = 8 → 商品 1
+    expect(sortedIds(await list({ category: 'cpu', spec: ['1:AM5', '2:8'] }))).toEqual([1])
+
+    // 篩選後 spec_fields 仍列出同分類下的所有可選值，方便切換
+    const filtered = await list({ category: 'cpu', spec: '1:AM5' })
+    const socketField = filtered.body.spec_fields.find((f) => f.field_id === 1)
+    expect(socketField.values.map((v) => v.value)).toEqual(['AM5', 'LGA1700', 'LGA1851'])
+  })
+
+  it.each(['spec=invalid', 'spec=:AM5', 'spec=1:', 'spec=abc:AM5', 'spec=0:AM5', 'spec=-1:AM5'])(
+    'spec 格式錯誤（%s）回 400',
+    async (query) => {
+      const res = await request(app).get(`/api/products?${query}`)
+      expect(res.status).toBe(400)
+    },
+  )
+})
+
 describe('排序（SFCS-F-003）', () => {
   it('預設與 newest 為最新上架在前', async () => {
     const res = await list()

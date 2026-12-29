@@ -10,7 +10,7 @@ const router = useRouter()
 const catalog = useCatalogStore() // 分類由頁首的 CategoryMenu 載入
 
 // 篩選條件只存在網址 query，名稱與 API 參數相同；重新整理、上一頁、分享連結都會保留
-const FILTER_KEYS = ['keyword', 'category', 'brand', 'min_price', 'max_price', 'in_stock', 'sort']
+const FILTER_KEYS = ['keyword', 'category', 'brand', 'spec', 'min_price', 'max_price', 'in_stock', 'sort']
 const filters = computed(() => Object.fromEntries(FILTER_KEYS.map((key) => [key, route.query[key]])))
 
 // 值為 undefined 的條件會從網址移除
@@ -20,6 +20,7 @@ function setFilters(changes) {
 
 const products = ref([])
 const brands = ref([]) // { name, count }
+const specFields = ref([]) // { field_id, name, unit, values: [{ value, count }] }
 const loading = ref(false)
 const loaded = ref(false)
 const error = ref(null)
@@ -34,6 +35,7 @@ async function load() {
     if (request !== latestRequest) return // 條件已經又改變，捨棄較慢回來的舊結果
     products.value = result.products
     brands.value = result.brands
+    specFields.value = result.specFields ?? []
     loaded.value = true
   } catch (e) {
     if (request === latestRequest) error.value = e
@@ -67,6 +69,30 @@ const brandOptions = computed(() => {
 function toggleBrand(name, checked) {
   const others = selectedBrands.value.filter((b) => b !== name)
   setFilters({ brand: checked ? [...others, name] : others })
+}
+
+const selectedSpecs = computed(() => [route.query.spec ?? []].flat().filter(Boolean))
+
+const specFieldOptions = computed(() =>
+  specFields.value.map((field) => {
+    const existing = new Set(field.values.map((v) => v.value))
+    const prefix = `${field.field_id}:`
+    const missing = selectedSpecs.value
+      .filter((token) => token.startsWith(prefix))
+      .map((token) => token.slice(prefix.length))
+      .filter((val) => val && !existing.has(val))
+    return {
+      ...field,
+      values: [...field.values, ...missing.map((value) => ({ value, count: 0 }))],
+    }
+  }),
+)
+
+function toggleSpec(fieldId, value, checked) {
+  const token = `${fieldId}:${value}`
+  const others = selectedSpecs.value.filter((s) => s !== token)
+  const next = checked ? [...others, token] : others
+  setFilters({ spec: next.length ? next : undefined })
 }
 
 // 價格輸入框要按「套用」才生效
@@ -132,6 +158,31 @@ const sort = computed(() => route.query.sort || 'newest')
             />
             {{ b.name }}
             <span class="ml-auto text-xs text-gray-400">{{ b.count }}</span>
+          </label>
+        </div>
+
+        <div
+          v-for="field in specFieldOptions"
+          :key="field.field_id"
+          class="border-b border-line py-4"
+        >
+          <p class="text-sm font-bold text-ink">
+            {{ field.name }}<span v-if="field.unit" class="ml-1 text-xs font-normal text-gray-400">({{ field.unit }})</span>
+          </p>
+          <label
+            v-for="opt in field.values"
+            :key="opt.value"
+            class="mt-3 flex cursor-pointer items-center gap-3 text-sm"
+          >
+            <input
+              type="checkbox"
+              class="h-4 w-4 accent-ink"
+              :value="`${field.field_id}:${opt.value}`"
+              :checked="selectedSpecs.includes(`${field.field_id}:${opt.value}`)"
+              @change="toggleSpec(field.field_id, opt.value, $event.target.checked)"
+            />
+            <span>{{ opt.value }}<template v-if="field.unit"> {{ field.unit }}</template></span>
+            <span class="ml-auto text-xs text-gray-400">{{ opt.count }}</span>
           </label>
         </div>
 

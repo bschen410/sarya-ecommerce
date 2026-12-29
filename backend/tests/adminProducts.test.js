@@ -170,4 +170,43 @@ describe('POST / PUT / PATCH / DELETE /api/admin/products（PCS-F-001/002/005、
     )
     expect(dupModel.status).toBe(409)
   })
+
+  it('新增與編輯商品時支援讀寫 specs（product_spec）', async () => {
+    const payload = validPayload({
+      category: 'cpu',
+      brand: 'AMD',
+      specs: [
+        { field_id: 1, value: 'AM5' },
+        { field_id: 2, value: '12' },
+      ],
+    })
+    const created = await auth(request(app).post('/api/admin/products').send(payload))
+    expect(created.status).toBe(201)
+    const id = created.body.productid
+    try {
+      expect(created.body.specs).toEqual([
+        { field_id: 1, name: '腳位', value: 'AM5', unit: null },
+        { field_id: 2, name: '核心數', value: '12', unit: '核' },
+      ])
+
+      const updated = await auth(
+        request(app)
+          .put(`/api/admin/products/${id}`)
+          .send({ ...payload, specs: [{ field_id: 1, value: 'AM5' }, { field_id: 2, value: '16' }] }),
+      )
+      expect(updated.status).toBe(200)
+      expect(updated.body.specs).toEqual([
+        { field_id: 1, name: '腳位', value: 'AM5', unit: null },
+        { field_id: 2, name: '核心數', value: '16', unit: '核' },
+      ])
+
+      const patched = await auth(
+        request(app).patch(`/api/admin/products/${id}`).send({ specs: [{ field_id: 1, value: 'LGA1851' }] }),
+      )
+      expect(patched.status).toBe(200)
+      expect(patched.body.specs).toEqual([{ field_id: 1, name: '腳位', value: 'LGA1851', unit: null }])
+    } finally {
+      await auth(request(app).delete(`/api/admin/products/${id}`))
+    }
+  })
 })

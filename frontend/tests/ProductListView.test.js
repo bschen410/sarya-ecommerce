@@ -92,6 +92,31 @@ describe('商品列表頁', () => {
     expect(wrapper.find('input[value="Apple"]').element.checked).toBe(true)
   })
 
+  it('勾選與取消規格值會同步網址 query 並送出 spec 參數（SFCS-F-002）', async () => {
+    const wrapper = await mountAt('/products?category=gpu')
+    expect(wrapper.text()).toContain('顯存容量')
+
+    const v16 = wrapper.find('input[value="14:16"]')
+    expect(v16.exists()).toBe(true)
+    await v16.setValue(true)
+    await flushPromises()
+    expect(query()).toEqual({ category: 'gpu', spec: ['14:16'] })
+    expect(lastRequest().spec).toEqual(['14:16'])
+    expect(names(wrapper)).toHaveLength(3)
+
+    const v8 = wrapper.find('input[value="14:8"]')
+    await v8.setValue(true)
+    await flushPromises()
+    expect(query().spec).toEqual(['14:16', '14:8'])
+
+    await v16.setValue(false)
+    await flushPromises()
+    await v8.setValue(false)
+    await flushPromises()
+    expect(query().spec).toBeUndefined()
+    expect(names(wrapper)).toHaveLength(4)
+  })
+
   it('有庫存、排序與價格區間會更新網址', async () => {
     const wrapper = await mountAt('/products')
     await wrapper.findAll('label').find((l) => l.text() === '只顯示有庫存').find('input').setValue(true)
