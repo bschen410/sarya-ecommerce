@@ -57,10 +57,10 @@ function logout() {
             :to="{ name: 'cart' }"
             aria-label="購物車"
             title="購物車"
-            class="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-white text-ink transition-colors hover:border-ink hover:bg-page"
+            class="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-page"
           >
             <svg
-              class="h-[18px] w-[18px] shrink-0"
+              class="h-[22px] w-[22px] shrink-0"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -69,12 +69,13 @@ function logout() {
               stroke-linejoin="round"
               aria-hidden="true"
             >
-              <path d="M6 7h12l-1 13H7L6 7z" />
-              <path d="M9 7V6a3 3 0 0 1 6 0v1" />
+              <path d="M2.5 4h2.2l2.1 10.2a1.8 1.8 0 0 0 1.76 1.44h8.68a1.8 1.8 0 0 0 1.74-1.36L20.5 8H6.2" />
+              <circle cx="9.2" cy="19.8" r="1.35" fill="currentColor" stroke="none" />
+              <circle cx="17.2" cy="19.8" r="1.35" fill="currentColor" stroke="none" />
             </svg>
             <span
               v-if="cart.count"
-              class="absolute -top-1.5 -right-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white"
+              class="absolute top-0.5 right-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white"
             >
               {{ cart.count > 99 ? '99+' : cart.count }}
             </span>
