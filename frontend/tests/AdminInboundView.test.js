@@ -186,6 +186,25 @@ describe('後台進貨入庫與序號查詢頁面（WMS-F-004、WMS-F-007、WMS-
     expect(wrapper.find('[role="status"]').text()).toContain('已完成進貨入庫')
   })
 
+  it('填入選填進貨單號（數字）可正常送出不發生型別錯誤', async () => {
+    const wrapper = await mountView()
+
+    await wrapper.find('select[aria-label="選擇入庫倉庫"]').setValue('1')
+    await wrapper.find('select[aria-label="選擇進貨商品"]').setValue('1')
+    await wrapper.find('input[aria-label="進貨數量"]').setValue('2')
+    await wrapper.find('#inbound-source-id').setValue('1001')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(postSpy).toHaveBeenCalledWith('/admin/inbound', {
+      storeid: 1,
+      productid: 1,
+      quantity: 2,
+      source_id: 1001,
+      serial_numbers: undefined,
+    })
+  })
+
   it('需序號商品顯示序號輸入區，驗證筆數與重複序號後才可送出', async () => {
     const wrapper = await mountView()
 

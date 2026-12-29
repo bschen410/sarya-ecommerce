@@ -188,13 +188,23 @@ async function handleSubmitInbound() {
     return
   }
 
+  const rawSourceId = String(form.source_id ?? '').trim()
+  let parsedSourceId = null
+  if (rawSourceId) {
+    if (!/^\d+$/.test(rawSourceId) || Number(rawSourceId) < 1) {
+      submitError.value = '進貨單號必須為正整數'
+      return
+    }
+    parsedSourceId = Number(rawSourceId)
+  }
+
   submitting.value = true
   try {
     const payload = {
       storeid: Number(form.storeid),
       productid: Number(form.productid),
       quantity: quantityNumber.value,
-      source_id: form.source_id.trim() ? Number(form.source_id.trim()) : null,
+      source_id: parsedSourceId,
       serial_numbers: requiresSerial.value ? parsedSerials.value : undefined,
     }
     const res = await createInboundRecord(payload)
