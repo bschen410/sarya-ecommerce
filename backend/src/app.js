@@ -4,6 +4,7 @@ import { addressesRouter } from './routes/addresses.js'
 import { adminDiscountsRouter } from './routes/adminDiscounts.js'
 import { adminOrdersRouter } from './routes/adminOrders.js'
 import { adminProductsRouter } from './routes/adminProducts.js'
+import { adminReportsRouter } from './routes/adminReports.js'
 import { authRouter } from './routes/auth.js'
 import { cartRouter } from './routes/cart.js'
 import { categoriesRouter } from './routes/categories.js'
@@ -29,6 +30,7 @@ app.use('/api/addresses', addressesRouter)
 app.use('/api/checkout', checkoutRouter)
 app.use('/api/orders', ordersRouter)
 app.use('/api/admin/orders', adminOrdersRouter)
+app.use('/api/admin/reports', adminReportsRouter)
 
 // 必須放在所有路由之後
 app.use(notFound)
