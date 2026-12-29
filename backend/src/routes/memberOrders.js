@@ -102,6 +102,7 @@ memberOrdersRouter.get('/', async (req, res) => {
 // GET /api/me/orders/:id：會員單筆訂單完整明細（含明細、付款、出貨、狀態歷程、折扣）
 memberOrdersRouter.get('/:id', async (req, res) => {
   const orderid = parseId(req.params.id, '訂單編號')
+  if (orderid < 1) throw new HttpError(400, '訂單編號格式錯誤')
   const customerId = req.user.user_id
 
   const { rows } = await pool.query(
