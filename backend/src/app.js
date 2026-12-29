@@ -9,6 +9,7 @@ import { cartRouter } from './routes/cart.js'
 import { categoriesRouter } from './routes/categories.js'
 import { checkoutRouter } from './routes/checkout.js'
 import { healthRouter } from './routes/health.js'
+import { memberOrdersRouter } from './routes/memberOrders.js'
 import { ordersRouter } from './routes/orders.js'
 import { productsRouter } from './routes/products.js'
 
@@ -28,6 +29,7 @@ app.use('/api/cart', cartRouter)
 app.use('/api/addresses', addressesRouter)
 app.use('/api/checkout', checkoutRouter)
 app.use('/api/orders', ordersRouter)
+app.use('/api/me/orders', memberOrdersRouter)
 app.use('/api/admin/orders', adminOrdersRouter)
 
 // 必須放在所有路由之後
