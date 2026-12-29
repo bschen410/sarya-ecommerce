@@ -335,19 +335,33 @@ adminStocktakesRouter.post('/:id/approve', requireRole('admin'), async (req, res
       [stocktakeId],
     )
 
-    const productIds = itemsRes.rows.map((r) => Number(r.productid))
+    const deltaItems = itemsRes.rows
+      .map((r) => ({
+        productid: Number(r.productid),
+        product_name: r.product_name,
+        delta: Number(r.actual_qty) - Number(r.book_qty),
+      }))
+      .filter((r) => r.delta !== 0)
+    const deltaProductIds = deltaItems.map((r) => r.productid)
     const storeid = Number(stocktake.storeid)
 
-    // 依 (productid, storeid) 順序鎖定庫存列，避免 deadlock
+    // 先確保 inventory 列存在（避免併發進貨/核准時 INSERT 觸發 23505），再依 (productid, storeid) 鎖定
     const invMap = new Map()
-    if (productIds.length) {
+    if (deltaProductIds.length) {
+      await client.query(
+        `INSERT INTO inventory (productid, storeid, on_hand_qty, reserved_qty)
+         SELECT pid, $1, 0, 0 FROM unnest($2::int[]) AS pid
+         ON CONFLICT (productid, storeid) DO NOTHING`,
+        [storeid, deltaProductIds],
+      )
+
       const invRes = await client.query(
         `SELECT productid, storeid, on_hand_qty, reserved_qty
            FROM inventory
           WHERE storeid = $1 AND productid = ANY($2::int[])
           ORDER BY productid ASC, storeid ASC
           FOR UPDATE`,
-        [storeid, productIds],
+        [storeid, deltaProductIds],
       )
       for (const row of invRes.rows) {
         invMap.set(Number(row.productid), {
@@ -357,43 +371,30 @@ adminStocktakesRouter.post('/:id/approve', requireRole('admin'), async (req, res
       }
     }
 
-    for (const row of itemsRes.rows) {
-      const productid = Number(row.productid)
-      const bookQty = Number(row.book_qty)
-      const actualQty = Number(row.actual_qty)
-      const delta = actualQty - bookQty
-
-      if (delta === 0) continue
-
+    for (const item of deltaItems) {
+      const { productid, product_name: productName, delta } = item
       const existing = invMap.get(productid)
-      const currentOnHand = existing ? existing.on_hand_qty : 0
-      const currentReserved = existing ? existing.reserved_qty : 0
+      const currentOnHand = existing.on_hand_qty
+      const currentReserved = existing.reserved_qty
       const newOnHand = currentOnHand + delta
 
       if (newOnHand < 0) {
         throw new HttpError(
           409,
-          `商品「${row.product_name}」調整後現有數量（${newOnHand}）不可為負數，請重新盤點`,
+          `商品「${productName}」調整後現有數量（${newOnHand}）不可為負數，請重新盤點`,
         )
       }
       if (newOnHand < currentReserved) {
         throw new HttpError(
           409,
-          `商品「${row.product_name}」調整後現有數量（${newOnHand}）無法低於已預扣數量（${currentReserved}）`,
+          `商品「${productName}」調整後現有數量（${newOnHand}）無法低於已預扣數量（${currentReserved}）`,
         )
       }
 
-      if (existing) {
-        await client.query(
-          'UPDATE inventory SET on_hand_qty = $1 WHERE storeid = $2 AND productid = $3',
-          [newOnHand, storeid, productid],
-        )
-      } else {
-        await client.query(
-          'INSERT INTO inventory (productid, storeid, on_hand_qty, reserved_qty) VALUES ($1, $2, $3, 0)',
-          [productid, storeid, newOnHand],
-        )
-      }
+      await client.query(
+        'UPDATE inventory SET on_hand_qty = $1 WHERE storeid = $2 AND productid = $3',
+        [newOnHand, storeid, productid],
+      )
 
       // BR-013：寫入庫存異動紀錄 wh_log
       await client.query(

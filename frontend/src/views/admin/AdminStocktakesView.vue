@@ -72,11 +72,13 @@ function statusBadgeClass(status) {
 }
 
 function diffText(diff) {
+  if (diff === null || diff === undefined) return '—'
   if (diff > 0) return `+${diff}`
   return String(diff)
 }
 
 function diffClass(diff) {
+  if (diff === null || diff === undefined) return 'text-muted'
   if (diff > 0) return 'text-emerald-700'
   if (diff < 0) return 'text-red-600'
   return 'text-muted'
@@ -96,8 +98,9 @@ function formatDateTime(iso) {
 }
 
 function itemDiff(item) {
+  if (item.actual_qty === '' || item.actual_qty === null || item.actual_qty === undefined) return null
   const actual = Number(item.actual_qty)
-  if (!Number.isFinite(actual)) return 0
+  if (!Number.isFinite(actual)) return null
   return actual - item.book_qty
 }
 
@@ -156,6 +159,7 @@ async function openCreateModal() {
 }
 
 function closeCreateModal() {
+  if (createSubmitting.value) return
   createOpen.value = false
 }
 
@@ -191,6 +195,7 @@ function removeFormItem(productid) {
 }
 
 async function submitCreate() {
+  if (createSubmitting.value) return
   createError.value = null
   if (!form.storeid) {
     createError.value = '請選擇盤點倉庫'
@@ -203,6 +208,10 @@ async function submitCreate() {
 
   const itemsPayload = []
   for (const item of form.items) {
+    if (item.actual_qty === '' || item.actual_qty === null || item.actual_qty === undefined) {
+      createError.value = `請填寫商品「${item.product_name}」的實盤數量`
+      return
+    }
     const raw = Number(item.actual_qty)
     if (!Number.isInteger(raw) || raw < 0) {
       createError.value = `商品「${item.product_name}」的實盤數量必須為 0 以上的整數`
@@ -245,11 +254,12 @@ async function openDetail(stocktakeId) {
 }
 
 function closeDetail() {
+  if (actionLoading.value) return
   detailOpen.value = false
 }
 
 async function handleApprove() {
-  if (!detailData.value) return
+  if (!detailData.value || actionLoading.value) return
   actionLoading.value = true
   actionError.value = null
   try {
@@ -264,7 +274,7 @@ async function handleApprove() {
 }
 
 async function handleReject() {
-  if (!detailData.value) return
+  if (!detailData.value || actionLoading.value) return
   actionLoading.value = true
   actionError.value = null
   try {

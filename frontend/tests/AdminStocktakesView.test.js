@@ -209,6 +209,26 @@ describe('後台盤點作業與管理員審核（WMS-F-006、WMBS-F-017）', () 
     expect(wrapper.text()).toContain('已建立盤點單 #3')
   })
 
+  it('清空實盤數量時不可靜默當成 0 件送出', async () => {
+    const wrapper = await mountView()
+
+    await wrapper.findAll('button').find((b) => b.text() === '建立盤點單').trigger('click')
+    await flushPromises()
+
+    const dialog = wrapper.find('[role="dialog"]')
+    await dialog.find('select[aria-label="選擇盤點商品"]').setValue('17')
+    await dialog.findAll('button').find((b) => b.text() === '加入商品').trigger('click')
+    await flushPromises()
+
+    const qtyInput = dialog.find('input[aria-label="WD Black SN850X 1TB實盤數量"]')
+    await qtyInput.setValue('')
+    await dialog.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(postSpy).not.toHaveBeenCalled()
+    expect(dialog.find('[role="alert"]').text()).toContain('請填寫商品「WD Black SN850X 1TB」的實盤數量')
+  })
+
   it('倉管人員不可見倉庫篩選下拉選單，且明細內不可見核准／駁回按鈕', async () => {
     useAuthStore().setSession('token', { user_id: 3, name: '李倉管', roles: ['warehouse'] })
     getSpy.mockImplementation(async (path) => {
