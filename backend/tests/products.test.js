@@ -135,49 +135,39 @@ describe('品牌、價格、庫存（SFCS-F-002）', () => {
   })
 })
 
-describe('規格值篩選與 spec_fields（SFCS-F-002）', () => {
-  it('選了分類時回傳該分類下上架商品的 spec_fields；未選分類回傳空陣列', async () => {
-    const allRes = await list()
-    expect(allRes.body.spec_fields).toEqual([])
+describe('規格值（SFCS-F-002）', () => {
+  it('回傳分類與下層商品的規格選項，不受已選品牌及規格影響', async () => {
+    const res = await list({ category: 'gpu', brand: 'ASUS', spec: '14:8' })
+    expect(res.status).toBe(200)
+    expect(ids(res)).toEqual([15])
+    expect(res.body.specs).toContainEqual({
+      field_id: 14, name: '顯存容量', unit: 'GB', category_name: '顯示卡', values: ['16', '8'],
+    })
+    expect(res.body.brands).toEqual([{ name: 'ASUS', count: 1 }])
 
-    const cpuRes = await list({ category: 'cpu' })
-    expect(cpuRes.status).toBe(200)
-    const socketField = cpuRes.body.spec_fields.find((f) => f.field_id === 1)
-    expect(socketField).toEqual({
-      field_id: 1,
-      name: '腳位',
-      unit: null,
-      values: [
-        { value: 'AM5', count: 2 },
-        { value: 'LGA1700', count: 1 },
-        { value: 'LGA1851', count: 1 },
-      ],
+    const child = await list({ category: 'ssd' })
+    expect(child.body.specs).toContainEqual({
+      field_id: 16, name: '容量', unit: 'GB', category_name: '儲存裝置', values: ['1000', '2000'],
     })
   })
 
-  it('單一規格值篩選、同欄位多值為 OR、不同欄位為 AND', async () => {
-    // 單一規格：CPU 腳位 = AM5 → 商品 1, 2
-    expect(sortedIds(await list({ category: 'cpu', spec: '1:AM5' }))).toEqual([1, 2])
-
-    // 同欄位多值（OR）：CPU 腳位 = AM5 或 LGA1851 → 商品 1, 2, 3
-    expect(sortedIds(await list({ category: 'cpu', spec: ['1:AM5', '1:LGA1851'] }))).toEqual([1, 2, 3])
-
-    // 不同欄位（AND）：CPU 腳位 = AM5 且 核心數 = 8 → 商品 1
-    expect(sortedIds(await list({ category: 'cpu', spec: ['1:AM5', '2:8'] }))).toEqual([1])
-
-    // 篩選後 spec_fields 仍列出同分類下的所有可選值，方便切換
-    const filtered = await list({ category: 'cpu', spec: '1:AM5' })
-    const socketField = filtered.body.spec_fields.find((f) => f.field_id === 1)
-    expect(socketField.values.map((v) => v.value)).toEqual(['AM5', 'LGA1700', 'LGA1851'])
+  it('同規格任一值、不同規格都要符合，並可與其他條件組合', async () => {
+    expect(sortedIds(await list({ category: 'gpu', spec: ['14:8', '14:16'], brand: 'ASUS' }))).toEqual([12, 15])
+    expect(ids(await list({ category: 'gpu', spec: ['14:8', '14:16', '15:750'], brand: 'ASUS', in_stock: 'true' }))).toEqual([12])
+    expect(ids(await list({ category: 'gpu', spec: ['14:8', '15:750'] }))).toEqual([])
   })
 
-  it.each(['spec=invalid', 'spec=:AM5', 'spec=1:', 'spec=abc:AM5', 'spec=0:AM5', 'spec=-1:AM5'])(
-    'spec 格式錯誤（%s）回 400',
-    async (query) => {
-      const res = await request(app).get(`/api/products?${query}`)
-      expect(res.status).toBe(400)
-    },
-  )
+  it('規格值以精確文字比對，不存在的值不會符合', async () => {
+    expect(ids(await list({ spec: '14:1' }))).toEqual([])
+    expect(ids(await list({ spec: "14:8' OR '1'='1" }))).toEqual([])
+    expect(ids(await list({ spec: '' }))).toEqual(ids(await list()))
+  })
+
+  it.each(['14', '0:8', '2147483648:8', '14:', '14:  ', '14:%00'])('不合法的規格 %s 回 400', async (spec) => {
+    const res = await request(app).get(`/api/products?spec=${spec}`)
+    expect(res.status).toBe(400)
+    expect(res.body.message).toBeTruthy()
+  })
 })
 
 describe('排序（SFCS-F-003）', () => {

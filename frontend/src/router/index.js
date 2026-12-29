@@ -12,6 +12,7 @@ const ADMIN_COMPONENTS = {
   'admin-promotions': () => import('@/views/admin/AdminDiscountsView.vue'),
   'admin-reviews': () => import('@/views/admin/AdminReviewsView.vue'),
   'admin-sales-reports': () => import('@/views/admin/AdminSalesReportsView.vue'),
+  'admin-stock-reports': () => import('@/views/admin/AdminStockReportsView.vue'),
   'admin-inventory': () => import('@/views/admin/AdminInventoryView.vue'),
   'admin-inbound': () => import('@/views/admin/AdminInboundView.vue'),
   'admin-shipments': () => import('@/views/admin/AdminShipmentsView.vue'),

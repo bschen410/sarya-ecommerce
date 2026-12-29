@@ -58,7 +58,7 @@ describe('商品列表頁', () => {
       '/products?keyword=RTX&category=gpu&brand=ASUS&brand=MSI&min_price=100&max_price=30000&in_stock=true&sort=price_asc',
     )
     expect(lastRequest()).toEqual({
-      keyword: 'RTX', category: 'gpu', brand: ['ASUS', 'MSI'], min_price: '100', max_price: '30000', in_stock: 'true', sort: 'price_asc',
+      keyword: 'RTX', category: 'gpu', brand: ['ASUS', 'MSI'], spec: undefined, min_price: '100', max_price: '30000', in_stock: 'true', sort: 'price_asc',
     })
     const checked = wrapper.findAll('input[type="checkbox"]').filter((i) => i.element.checked)
     expect(checked).toHaveLength(3) // ASUS、MSI、只顯示有庫存
@@ -92,29 +92,37 @@ describe('商品列表頁', () => {
     expect(wrapper.find('input[value="Apple"]').element.checked).toBe(true)
   })
 
-  it('勾選與取消規格值會同步網址 query 並送出 spec 參數（SFCS-F-002）', async () => {
-    const wrapper = await mountAt('/products?category=gpu')
-    expect(wrapper.text()).toContain('顯存容量')
-
-    const v16 = wrapper.find('input[value="14:16"]')
-    expect(v16.exists()).toBe(true)
-    await v16.setValue(true)
+  it('規格多選會更新網址、與品牌條件共同作用並可取消', async () => {
+    const wrapper = await mountAt('/products?category=gpu&brand=ASUS')
+    await wrapper.find('input[value="14:16"]').setValue(true)
     await flushPromises()
-    expect(query()).toEqual({ category: 'gpu', spec: ['14:16'] })
-    expect(lastRequest().spec).toEqual(['14:16'])
+    expect(query()).toEqual({ category: 'gpu', brand: 'ASUS', spec: ['14:16'] })
+    expect(names(wrapper)).toEqual(['ASUS TUF Gaming GeForce RTX 5070 Ti 16GB 顯示卡'])
+    await wrapper.find('input[value="14:8"]').setValue(true)
+    await flushPromises()
+    expect(names(wrapper)).toHaveLength(2)
+    await wrapper.find('input[value="15:750"]').setValue(true)
+    await flushPromises()
+    expect(names(wrapper)).toHaveLength(1)
+    await wrapper.find('input[value="14:16"]').setValue(false)
+    await flushPromises()
+    expect(wrapper.text()).toContain('沒有符合條件的商品')
+  })
+
+  it('網址中的規格能還原，選項消失時仍可取消', async () => {
+    const wrapper = await mountAt('/products?category=gpu&spec=14%3A16&spec=999%3Aold')
+    expect(lastRequest().spec).toEqual(['14:16', '999:old'])
+    expect(wrapper.find('input[value="14:16"]').element.checked).toBe(true)
+    expect(wrapper.find('input[value="999:old"]').element.checked).toBe(true)
+    await wrapper.find('input[value="999:old"]').setValue(false)
+    await flushPromises()
+    expect(query().spec).toEqual(['14:16'])
+  })
+
+  it('網址含空的規格參數時仍可顯示商品', async () => {
+    const wrapper = await mountAt('/products?category=gpu&spec&spec=14%3A16')
+    expect(wrapper.find('input[value="14:16"]').element.checked).toBe(true)
     expect(names(wrapper)).toHaveLength(3)
-
-    const v8 = wrapper.find('input[value="14:8"]')
-    await v8.setValue(true)
-    await flushPromises()
-    expect(query().spec).toEqual(['14:16', '14:8'])
-
-    await v16.setValue(false)
-    await flushPromises()
-    await v8.setValue(false)
-    await flushPromises()
-    expect(query().spec).toBeUndefined()
-    expect(names(wrapper)).toHaveLength(4)
   })
 
   it('有庫存、排序與價格區間會更新網址', async () => {

@@ -75,3 +75,49 @@ accountRouter.patch('/password', async (req, res) => {
   await pool.query('UPDATE users SET password_hash = $1 WHERE user_id = $2', [newHash, req.user.user_id])
   res.json({ message: '密碼已更新' })
 })
+
+const VALID_COIN_TYPES = ['earn', 'redeem', 'refund']
+
+// GET /api/account/coins：查詢目前會員的沙幣餘額與異動紀錄（DPS-F-005、WMBS-F-010、BR-018）
+accountRouter.get('/coins', async (req, res) => {
+  const rawType = req.query.type
+  let type = null
+  if (rawType !== undefined) {
+    if (typeof rawType !== 'string' || rawType.includes('\0')) {
+      throw new HttpError(400, '異動類型格式錯誤')
+    }
+    const trimmed = rawType.trim()
+    if (trimmed) {
+      if (!VALID_COIN_TYPES.includes(trimmed)) {
+        throw new HttpError(400, '異動類型格式錯誤')
+      }
+      type = trimmed
+    }
+  }
+
+  const customerId = req.user.user_id
+  const [customerResult, logsResult] = await Promise.all([
+    pool.query('SELECT sand_coin FROM customer WHERE customer_id = $1', [customerId]),
+    pool.query(
+      `SELECT log_id, orderid, points, type, created_at
+         FROM coin_log
+        WHERE customer_id = $1
+          AND ($2::text IS NULL OR type = $2)
+        ORDER BY created_at DESC, log_id DESC`,
+      [customerId, type],
+    ),
+  ])
+
+  if (!customerResult.rows.length) throw new HttpError(404, '找不到會員資料')
+
+  res.json({
+    sand_coin: Number(customerResult.rows[0].sand_coin),
+    logs: logsResult.rows.map((row) => ({
+      log_id: Number(row.log_id),
+      orderid: row.orderid === null ? null : Number(row.orderid),
+      points: Number(row.points),
+      type: row.type,
+      created_at: row.created_at,
+    })),
+  })
+})

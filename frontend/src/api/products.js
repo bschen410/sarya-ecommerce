@@ -21,10 +21,10 @@ export function toProduct(row) {
   }
 }
 
-// query：keyword、category、brand（可為陣列）、spec（可為陣列，格式 field_id:value）、min_price、max_price、in_stock、sort
+// query：keyword、category、brand、spec（欄位編號:規格值）、min_price、max_price、in_stock、sort
 export async function fetchProducts(query) {
-  const { products, brands, spec_fields } = await api.get('/products', { query, auth: false })
-  return { products: products.map(toProduct), brands, specFields: spec_fields ?? [] }
+  const { products, brands, specs } = await api.get('/products', { query, auth: false })
+  return { products: products.map(toProduct), brands, specs }
 }
 
 export async function fetchProduct(id) {
