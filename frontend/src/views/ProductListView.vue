@@ -10,8 +10,13 @@ const router = useRouter()
 const catalog = useCatalogStore() // 分類由頁首的 CategoryMenu 載入
 
 // 篩選條件只存在網址 query，名稱與 API 參數相同；重新整理、上一頁、分享連結都會保留
-const FILTER_KEYS = ['keyword', 'category', 'brand', 'min_price', 'max_price', 'in_stock', 'sort']
-const filters = computed(() => Object.fromEntries(FILTER_KEYS.map((key) => [key, route.query[key]])))
+const FILTER_KEYS = ['keyword', 'category', 'brand', 'spec', 'min_price', 'max_price', 'in_stock', 'sort']
+const filters = computed(() => Object.fromEntries(FILTER_KEYS.map((key) => [
+  key,
+  key === 'spec' && Array.isArray(route.query.spec)
+    ? route.query.spec.filter((value) => value !== null && value !== '')
+    : route.query[key],
+])))
 
 // 值為 undefined 的條件會從網址移除
 function setFilters(changes) {
@@ -20,6 +25,7 @@ function setFilters(changes) {
 
 const products = ref([])
 const brands = ref([]) // { name, count }
+const specs = ref([])
 const loading = ref(false)
 const loaded = ref(false)
 const error = ref(null)
@@ -34,6 +40,7 @@ async function load() {
     if (request !== latestRequest) return // 條件已經又改變，捨棄較慢回來的舊結果
     products.value = result.products
     brands.value = result.brands
+    specs.value = result.specs
     loaded.value = true
   } catch (e) {
     if (request === latestRequest) error.value = e
@@ -67,6 +74,30 @@ const brandOptions = computed(() => {
 function toggleBrand(name, checked) {
   const others = selectedBrands.value.filter((b) => b !== name)
   setFilters({ brand: checked ? [...others, name] : others })
+}
+
+const selectedSpecs = computed(() => [route.query.spec ?? []].flat().filter((value) => typeof value === 'string' && value !== ''))
+const specOptions = computed(() => {
+  const options = specs.value.map((field) => ({ ...field, values: [...field.values] }))
+  for (const selected of selectedSpecs.value) {
+    const separator = selected.indexOf(':')
+    if (separator < 1) continue
+    const fieldId = selected.slice(0, separator)
+    const value = selected.slice(separator + 1)
+    let field = options.find((item) => String(item.field_id) === fieldId)
+    if (!field) {
+      field = { field_id: fieldId, name: `規格 ${fieldId}`, unit: null, category_name: null, values: [] }
+      options.push(field)
+    }
+    if (!field.values.includes(value)) field.values.push(value)
+  }
+  return options
+})
+
+function toggleSpec(fieldId, value, checked) {
+  const selected = `${fieldId}:${value}`
+  const others = selectedSpecs.value.filter((item) => item !== selected)
+  setFilters({ spec: checked ? [...others, selected] : others })
 }
 
 // 價格輸入框要按「套用」才生效
@@ -134,6 +165,26 @@ const sort = computed(() => route.query.sort || 'newest')
             <span class="ml-auto text-xs text-gray-400">{{ b.count }}</span>
           </label>
         </div>
+
+        <p v-if="!route.query.category && !specOptions.length" class="border-b border-line py-4 text-xs text-muted">
+          選擇商品分類後，可依規格篩選。
+        </p>
+        <fieldset v-for="field in specOptions" :key="field.field_id" class="border-b border-line py-4">
+          <legend class="sr-only">{{ field.category_name ? `${field.category_name} — ` : '' }}{{ field.name }}</legend>
+          <p aria-hidden="true" class="text-sm font-bold text-ink">
+            {{ field.category_name ? `${field.category_name} · ` : '' }}{{ field.name }}
+          </p>
+          <label v-for="value in field.values" :key="value" class="mt-3 flex cursor-pointer items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              class="h-4 w-4 accent-ink"
+              :value="`${field.field_id}:${value}`"
+              :checked="selectedSpecs.includes(`${field.field_id}:${value}`)"
+              @change="toggleSpec(field.field_id, value, $event.target.checked)"
+            />
+            {{ value }}{{ field.unit ? ` ${field.unit}` : '' }}
+          </label>
+        </fieldset>
 
         <form class="border-b border-line py-4" @submit.prevent="applyPrice(price)">
           <p class="text-sm font-bold text-ink">價格區間</p>

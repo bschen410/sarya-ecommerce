@@ -137,7 +137,7 @@ router.get('/', requireRole('sales'), handler)               // 指定角色，�
 
 | API | 說明 |
 |---|---|
-| `GET /api/products` | 200 `{ products, brands }`；參數格式錯誤 400 |
+| `GET /api/products` | 200 `{ products, brands, specs }`；參數格式錯誤 400 |
 | `GET /api/products/:id` | 200 單一商品；編號不是合法整數 400；不存在或已下架 404 |
 
 列表的 query 參數都可省略，空字串視為沒填：
@@ -147,6 +147,7 @@ router.get('/', requireRole('sales'), handler)               // 指定角色，�
 | `keyword` | 搜尋名稱、品牌、型號，不分大小寫；以空白分隔多個詞時全部都要符合 |
 | `category` | 分類代碼，包含所有下層分類 |
 | `brand` | 可重複，例如 `brand=ASUS&brand=MSI`，符合任一即可 |
+| `spec` | 可重複，格式為 `欄位編號:規格值`；同欄位符合任一值，不同欄位都要符合 |
 | `min_price`、`max_price` | 包含上下限，以特價後的價格比較 |
 | `in_stock` | `true` 時只列出可售數量大於 0 的商品 |
 | `sort` | `newest`（預設）、`price_asc`、`price_desc`；價格為特價後的價格 |
@@ -155,11 +156,11 @@ router.get('/', requireRole('sales'), handler)               // 指定角色，�
   `max_qty`（最多可購買的數量；買一送一要留庫存給贈品，為可售數量的一半，其他商品等於可售數量）、
   `promotion`（`{ code, method, description, end_date }`，沒有活動為 `null`；買一送一的 `method` 為 `bogo`，沒有 `sale_price`）。
 - `brands` 為 `[{ name, count }]`，套用品牌以外的所有篩選條件，供品牌選項使用。
+- `specs` 為 `[{ field_id, name, unit, category_name, values }]`，有指定分類時列出符合關鍵字、分類、價格及庫存條件的上架商品規格；不受品牌與規格選取影響。
 - 詳細另有 `description`、`specs`（`[{ field_id, name, value, unit }]`）、`warehouses`（各啟用倉庫的 `available_qty`）、
   `avg_rating`（沒有評價為 `null`）、`review_count`、`reviews`（不含會員與訂單資料）。
 - **特價一律用 `src/pricing.js`**，不要另外寫算法：product 的別名用 `p`，`FROM` 接上 `SPECIAL_JOIN`，
   再使用 `SALE_PRICE`（特價或 `NULL`）、`FINAL_PRICE`（實際售價）。特價 = `ROUND(price × rate)`，買一送一不影響單價。
-- 規格值篩選（SFCS-F-002 的一部分）尚未實作。
 
 ### 購物車（SCS-F-001、SCS-F-002）
 
