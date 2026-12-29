@@ -30,41 +30,74 @@
 ## 專案結構
 
 ```
-backend/
+docker-compose.yml          # 一次啟動 db、backend、web 三個 container
+.env.example                # 可調整的設定（密碼、port、JWT 密鑰）
+backend/                    # Express 5 後端
+  src/                      # 程式碼（server.js 為進入點，routes/ 放 API）
+  tests/                    # API 測試（Vitest + Supertest）
   db/
     migrations/
       001_schema.sql        # 資料表
       002_rules_views.sql   # 商業規則 trigger 與 view
     seed.sql                # 示範資料
 frontend/                   # Vue 3 + Vite 前端（前台商城 + 管理後台）
+  nginx.conf                # Nginx：靜態檔 + /api 反向代理
 docs/
   srs/Team7_Phase2.pdf      # 系統需求規格書
 AGENTS.md                   # 給 AI coding agent 的開發說明
 ```
 
-> 目前進度：資料庫 schema 與示範資料、前端骨架已完成，後端開發中。
+> 目前進度：資料庫、Docker 部署、後端骨架、分類 API、會員註冊登入與角色權限、商品列表與詳細、購物車、結帳與建立訂單（API 與前端）已完成。
 
 ## 快速開始
 
-### 建立資料庫
+### 啟動全部服務（Docker）
 
-需要 PostgreSQL 18。
+只需要安裝 [Docker Desktop](https://www.docker.com/products/docker-desktop/)。
 
 ```bash
-createdb sarya
-psql -d sarya -v ON_ERROR_STOP=1 -f backend/db/migrations/001_schema.sql
-psql -d sarya -v ON_ERROR_STOP=1 -f backend/db/migrations/002_rules_views.sql
-psql -d sarya -v ON_ERROR_STOP=1 -f backend/db/seed.sql
+docker compose up --build
 ```
 
-### 前端開發伺服器
+- 網站：<http://localhost:8080>
+- 後端狀態：<http://localhost:8080/api/health>
+- 資料庫：`localhost:5432`，資料庫、帳號為 `sarya`，密碼為 `sarya_dev`
 
-需要 Node.js 24。
+首次啟動會自動建立資料表並匯入示範資料。之後資料會保留；SQL 檔有更新，或想還原成示範資料時，要重新建庫：
 
 ```bash
+docker compose down -v        # 會刪除資料庫內所有資料
+docker compose up --build
+```
+
+port 被占用或要更改密碼時，將 `.env.example` 複製為 `.env` 再修改。
+
+### 開發模式
+
+需要 Node.js 24。修改程式碼會立即生效，不必重新建置 container。
+
+```bash
+# 只改前端：用 Docker 跑資料庫與後端
+docker compose up -d --build backend
 cd frontend
 npm install
 npm run dev   # http://localhost:5173，/api 會代理到 http://localhost:3000
+```
+
+```bash
+# 改後端：只用 Docker 跑資料庫
+docker compose stop web backend   # 讓出 3000 port
+docker compose up -d db
+cd backend
+npm install
+npm run dev   # http://localhost:3000/api
+```
+
+### 測試
+
+```bash
+cd frontend && npm test
+cd backend && npm test   # 需先執行 docker compose up -d db；使用獨立的 sarya_test 資料庫
 ```
 
 後端位址可用環境變數 `VITE_API_PROXY_TARGET` 修改（見 `frontend/.env.example`）。

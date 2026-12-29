@@ -28,5 +28,21 @@ defineProps({
     <template v-else-if="type === 'cooler'">
       <path d="M11 7v26m4-26v26m4-26v26m4-26v26m4-26v26m4-26v26m4-26v26M9 33h30M16 36h16v5H16z" />
     </template>
+    <template v-else-if="type === 'gpu'">
+      <rect x="4" y="13" width="40" height="20" rx="2" />
+      <circle cx="16" cy="23" r="6" /><circle cx="32" cy="23" r="6" />
+      <circle cx="16" cy="23" r="1.5" /><circle cx="32" cy="23" r="1.5" />
+      <path d="M9 33v5h14v-5" />
+    </template>
+    <template v-else-if="type === 'psu'">
+      <rect x="6" y="10" width="36" height="28" rx="2" />
+      <circle cx="19" cy="24" r="9" /><path d="M19 15v18M10 24h18m-15-6 12 12m0-12L13 30" />
+      <rect x="33" y="15" width="5" height="6" rx="1" /><path d="M33 30h5" />
+    </template>
+    <template v-else-if="type === 'case'">
+      <rect x="12" y="4" width="24" height="40" rx="2" />
+      <path d="M30 4v40M32.5 10h1.5m-1.5 3h1.5" />
+      <circle cx="21" cy="15" r="4" /><circle cx="21" cy="27" r="4" />
+    </template>
   </svg>
 </template>

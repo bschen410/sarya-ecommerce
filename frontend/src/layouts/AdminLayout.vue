@@ -28,32 +28,87 @@ function logout() {
 </script>
 
 <template>
-  <div class="flex min-h-screen">
-    <aside class="w-56 shrink-0">
-      <RouterLink :to="{ name: 'admin-dashboard' }">沙亞 後台</RouterLink>
-      <nav aria-label="後台選單">
+  <div class="flex min-h-screen bg-page text-ink">
+    <!-- 左側深色側邊欄 -->
+    <aside class="flex w-60 shrink-0 flex-col bg-ink text-[#e9edf1]">
+      <RouterLink
+        :to="{ name: 'admin-dashboard' }"
+        class="flex h-16 items-center gap-2.5 border-b border-white/10 px-5 transition-opacity hover:opacity-90"
+      >
+        <span class="text-base font-bold tracking-[0.18em] text-white">SARYA</span>
+        <span class="rounded bg-white/10 px-2 py-0.5 text-[11px] font-medium text-[#c8d0d8]">
+          管理後台
+        </span>
+      </RouterLink>
+
+      <nav aria-label="後台選單" class="flex-1 space-y-6 overflow-y-auto px-3 py-5">
         <section v-for="group in visibleMenu" :key="group.group">
-          <h2>{{ group.group }}</h2>
-          <!-- 目前頁面的連結會帶 router-link-exact-active class，可用來做選取樣式 -->
-          <RouterLink v-for="item in group.items" :key="item.name" :to="{ name: item.name }" class="block">
-            {{ item.title }}
-          </RouterLink>
+          <h2 class="px-3 text-[11px] font-semibold tracking-[1.2px] text-[#9aa7b3] uppercase">
+            {{ group.group }}
+          </h2>
+          <div class="mt-2 space-y-0.5">
+            <RouterLink
+              v-for="item in group.items"
+              :key="item.name"
+              :to="{ name: item.name }"
+              class="admin-nav-link flex items-center rounded-lg px-3 py-2 text-sm text-[#c8d0d8] transition-colors hover:bg-white/8 hover:text-white"
+            >
+              <span>{{ item.title }}</span>
+            </RouterLink>
+          </div>
         </section>
       </nav>
+
+      <div class="border-t border-white/10 p-3">
+        <RouterLink
+          :to="{ name: 'home' }"
+          class="flex items-center justify-between rounded-lg px-3 py-2 text-xs text-[#9aa7b3] transition-colors hover:bg-white/8 hover:text-white"
+        >
+          <span>回到前台商城</span>
+          <span aria-hidden="true">↗</span>
+        </RouterLink>
+      </div>
     </aside>
 
+    <!-- 右側主內容區 -->
     <div class="flex min-w-0 flex-1 flex-col">
-      <header class="flex items-center justify-between">
-        <h1>{{ route.meta.title }}</h1>
-        <div class="flex items-center gap-4">
-          <span>{{ auth.user?.name }}<template v-if="roleText">（{{ roleText }}）</template></span>
-          <RouterLink :to="{ name: 'home' }">前台</RouterLink>
-          <button type="button" @click="logout">登出</button>
+      <header class="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-line bg-white/95 px-6 backdrop-blur-xs">
+        <div class="flex items-center gap-3">
+          <h1 class="text-lg font-bold text-ink">{{ route.meta.title }}</h1>
+        </div>
+
+        <div class="flex items-center gap-3 text-sm">
+          <div class="flex items-center gap-2 rounded-full border border-line bg-page px-3 py-1">
+            <span class="font-medium text-ink">{{ auth.user?.name }}</span>
+            <span v-if="roleText" class="text-xs text-muted">{{ roleText }}</span>
+          </div>
+          <RouterLink
+            :to="{ name: 'home' }"
+            class="rounded-md border border-line-strong bg-white px-3 py-1.5 text-xs font-medium text-body transition-colors hover:bg-page hover:text-ink"
+          >
+            前台
+          </RouterLink>
+          <button
+            type="button"
+            class="cursor-pointer rounded-md border border-line-strong bg-white px-3 py-1.5 text-xs font-medium text-body transition-colors hover:border-ink hover:text-ink"
+            @click="logout"
+          >
+            登出
+          </button>
         </div>
       </header>
+
       <main class="flex-1">
         <RouterView />
       </main>
     </div>
   </div>
 </template>
+
+<style scoped>
+.admin-nav-link.router-link-exact-active {
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-weight: 500;
+}
+</style>

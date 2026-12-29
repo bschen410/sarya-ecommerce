@@ -201,4 +201,199 @@ INSERT INTO discount_product (code, productid) VALUES
   ('SPCFANBOGO', 29),
   ('SPCSSD85', 16), ('SPCSSD85', 18);
 
+-- ---------- 交易類示範資料（訂單、付款、出貨、評價、沙幣、盤點） ----------
+-- 涵蓋 5 種狀態（received / processing / shipping / closed / cancelled），
+-- 日期分散在近 1～2 個月（含今日與本週），供日／週／月報表與前後台流程展示。
+-- 刻意避開既有整合測試假設特定庫存或零評價的商品（如商品 1、2、12、29、30、31）。
+INSERT INTO orders (
+  orderid, customer_id, order_time, recipient, recv_phone, ship_address,
+  ship_method, payment_method, subtotal, discount_amt, coin_used, shipping_fee, tax, total, status
+) VALUES
+  -- #1 closed（40 天前，member01，單倉台北，信用卡）
+  (1, 6, now() - interval '40 days', '林小美', '0912-345-678', '106 台北市大安區忠孝東路三段 1 號',
+   'home_delivery', 'credit_card', 24270.00, 0.00, 0, 0.00, 1214.00, 25484.00, 'closed'),
+  -- #2 closed（24 天前，member02，單倉台中，ATM 已匯款）
+  (2, 7, now() - interval '24 days', '黃大華', '0922-111-222', '407 台中市西屯區台灣大道三段 99 號',
+   'home_delivery', 'atm', 19780.00, 0.00, 0, 0.00, 989.00, 20769.00, 'closed'),
+  -- #3 closed（16 天前，member03，單倉高雄，超商取貨）
+  (3, 8, now() - interval '16 days', '吳阿明', '0933-555-666', '806 高雄市前鎮區中山二路 2 號',
+   'store_pickup', 'credit_card', 11490.00, 0.00, 0, 0.00, 575.00, 12065.00, 'closed'),
+  -- #4 closed（5 天前，member01，套用特價 + 季節 9 折 + 免運）
+  (4, 6, now() - interval '5 days', '林小美（公司）', '0912-345-678', '110 台北市信義區信義路五段 7 號',
+   'home_delivery', 'credit_card', 38350.00, 6774.00, 0, 0.00, 1579.00, 33155.00, 'closed'),
+  -- #5 shipping（3 天前，member02，台中已出貨配送中，折抵沙幣 208）
+  (5, 7, now() - interval '3 days', '黃大華', '0922-111-222', '407 台中市西屯區台灣大道三段 99 號',
+   'home_delivery', 'credit_card', 10380.00, 0.00, 208, 0.00, 519.00, 10691.00, 'shipping'),
+  -- #6 processing（1 天前，member01，處理中未出貨，預扣台北倉庫存，折抵沙幣 87）
+  (6, 6, now() - interval '1 day', '林小美', '0912-345-678', '106 台北市大安區忠孝東路三段 1 號',
+   'home_delivery', 'credit_card', 9780.00, 0.00, 87, 0.00, 489.00, 10182.00, 'processing'),
+  -- #7 received（2 小時前，member03，未滿免運收超商運費 60，ATM 待付款，預扣高雄倉庫存）
+  (7, 8, now() - interval '2 hours', '吳阿明', '0933-555-666', '806 高雄市前鎮區中山二路 2 號',
+   'store_pickup', 'atm', 2290.00, 0.00, 0, 60.00, 115.00, 2465.00, 'received'),
+  -- #8 cancelled（10 天前下單、9 天前取消，member01，已退款並退還沙幣 50）
+  (8, 6, now() - interval '10 days', '林小美', '0912-345-678', '106 台北市大安區忠孝東路三段 1 號',
+   'home_delivery', 'credit_card', 2590.00, 0.00, 50, 100.00, 130.00, 2770.00, 'cancelled');
+SELECT setval('orders_orderid_seq', 8);
+
+-- 訂單明細（BR-011 保留下單時商品名稱與單價快照；已出貨訂單填入 ship_storeid）
+INSERT INTO order_item (
+  orderid, line_no, productid, discount_code, reserved_storeid, ship_storeid,
+  product_name, unit_price, quantity, item_subtotal
+) VALUES
+  -- #1 (closed, store 1)
+  (1, 1, 3,  NULL,         1, 1, 'Intel Core Ultra 7 265K 20核 處理器', 11490.00, 1, 11490.00),
+  (1, 2, 5,  NULL,         1, 1, 'ASUS ROG STRIX B850-F GAMING WIFI 主機板', 9490.00, 1, 9490.00),
+  (1, 3, 9,  NULL,         1, 1, 'Kingston FURY Beast DDR5-6000 32GB(16GBx2) 記憶體', 3290.00, 1, 3290.00),
+  -- #2 (closed, store 2)
+  (2, 1, 13, NULL,         2, 2, 'MSI GeForce RTX 5060 Ti VENTUS 2X 16G OC 顯示卡', 15490.00, 1, 15490.00),
+  (2, 2, 20, NULL,         2, 2, 'Seasonic FOCUS GX-850 ATX3.1 金牌全模組 電源供應器', 4290.00, 1, 4290.00),
+  -- #3 (closed, store 3)
+  (3, 1, 3,  NULL,         3, 3, 'Intel Core Ultra 7 265K 20核 處理器', 11490.00, 1, 11490.00),
+  -- #4 (closed, store 1)
+  (4, 1, 14, 'SPCGPU88',   1, 1, 'GIGABYTE Radeon RX 9070 XT GAMING OC 16G 顯示卡', 22990.00, 1, 20231.00),
+  (4, 2, 18, 'SPCSSD85',   1, 1, 'Kingston NV3 1TB PCIe 4.0 NVMe SSD', 1690.00, 2, 2874.00),
+  (4, 3, 32, NULL,         1, 1, 'Logitech G PRO X TKL LIGHTSPEED 無線電競鍵盤', 5990.00, 2, 11980.00),
+  -- #5 (shipping, store 2)
+  (5, 1, 6,  NULL,         2, 2, 'MSI MAG B650 TOMAHAWK WIFI 主機板', 6490.00, 1, 6490.00),
+  (5, 2, 10, NULL,         2, 2, 'Corsair Vengeance RGB DDR5-6400 32GB(16GBx2) 記憶體', 3890.00, 1, 3890.00),
+  -- #6 (processing, store 1, 尚未出貨)
+  (6, 1, 23, NULL,         1, NULL, 'Fractal Design North 木質前板 機殼', 4490.00, 1, 4490.00),
+  (6, 2, 26, NULL,         1, NULL, 'Noctua NH-D15 G2 雙塔空冷散熱器', 5290.00, 1, 5290.00),
+  -- #7 (received, store 3, 尚未出貨)
+  (7, 1, 35, NULL,         3, NULL, 'Razer DeathAdder V3 有線電競滑鼠', 2290.00, 1, 2290.00),
+  -- #8 (cancelled, store 1)
+  (8, 1, 33, NULL,         1, NULL, 'Keychron K2 V2 無線機械鍵盤', 2590.00, 1, 2590.00);
+
+-- 訂單套用的折扣
+INSERT INTO order_discount (orderid, code) VALUES
+  (1, 'FREESHIP3000'),
+  (2, 'FREESHIP3000'),
+  (3, 'FREESHIP3000'),
+  (4, 'FREESHIP3000'), (4, 'SEASON90'), (4, 'SPCGPU88'), (4, 'SPCSSD85'),
+  (5, 'FREESHIP3000'),
+  (6, 'FREESHIP3000');
+
+-- 訂單狀態歷程（BR-010 依序推進）
+INSERT INTO order_log (orderid, employee_id, old_status, new_status, changed_at) VALUES
+  (1, NULL, NULL,         'received',   now() - interval '40 days'),
+  (1, 2,    'received',   'processing', now() - interval '39 days'),
+  (1, 3,    'processing', 'shipping',   now() - interval '38 days'),
+  (1, 2,    'shipping',   'closed',     now() - interval '35 days'),
+
+  (2, NULL, NULL,         'received',   now() - interval '24 days'),
+  (2, 2,    'received',   'processing', now() - interval '23 days'),
+  (2, 4,    'processing', 'shipping',   now() - interval '22 days'),
+  (2, 2,    'shipping',   'closed',     now() - interval '19 days'),
+
+  (3, NULL, NULL,         'received',   now() - interval '16 days'),
+  (3, 2,    'received',   'processing', now() - interval '15 days'),
+  (3, 5,    'processing', 'shipping',   now() - interval '14 days'),
+  (3, 2,    'shipping',   'closed',     now() - interval '12 days'),
+
+  (4, NULL, NULL,         'received',   now() - interval '5 days'),
+  (4, 2,    'received',   'processing', now() - interval '4 days'),
+  (4, 3,    'processing', 'shipping',   now() - interval '3 days'),
+  (4, 2,    'shipping',   'closed',     now() - interval '1 day'),
+
+  (5, NULL, NULL,         'received',   now() - interval '3 days'),
+  (5, 2,    'received',   'processing', now() - interval '2 days'),
+  (5, 4,    'processing', 'shipping',   now() - interval '1 day'),
+
+  (6, NULL, NULL,         'received',   now() - interval '1 day'),
+  (6, 2,    'received',   'processing', now() - interval '18 hours'),
+
+  (7, NULL, NULL,         'received',   now() - interval '2 hours'),
+
+  (8, NULL, NULL,         'received',   now() - interval '10 days'),
+  (8, 2,    'received',   'cancelled',  now() - interval '9 days');
+
+-- 付款紀錄
+INSERT INTO payment (orderid, method, amount, txn_no, status, created_at, paid_at) VALUES
+  (1, 'credit_card', 25484.00, 'CC-SEED-0001',     'paid',     now() - interval '40 days', now() - interval '40 days'),
+  (2, 'atm',         20769.00, '9880000000000002', 'paid',     now() - interval '24 days', now() - interval '23 days'),
+  (3, 'credit_card', 12065.00, 'CC-SEED-0003',     'paid',     now() - interval '16 days', now() - interval '16 days'),
+  (4, 'credit_card', 33155.00, 'CC-SEED-0004',     'paid',     now() - interval '5 days',  now() - interval '5 days'),
+  (5, 'credit_card', 10691.00, 'CC-SEED-0005',     'paid',     now() - interval '3 days',  now() - interval '3 days'),
+  (6, 'credit_card', 10182.00, 'CC-SEED-0006',     'paid',     now() - interval '1 day',   now() - interval '1 day'),
+  (7, 'atm',          2465.00, '9880000000000007', 'pending',  now() - interval '2 hours', NULL),
+  (8, 'credit_card',  2770.00, 'CC-SEED-0008',     'refunded', now() - interval '10 days', now() - interval '10 days');
+
+-- 出貨紀錄（已出貨的 shipping / closed 訂單）
+INSERT INTO shipment (orderid, storeid, carrier, tracking_no, employee_id, shipped_at, delivered_at) VALUES
+  (1, 1, '黑貓宅急便',     'TCAT-20260001', 3, now() - interval '38 days', now() - interval '35 days'),
+  (2, 2, '新竹物流',       'HCT-20260002',  4, now() - interval '22 days', now() - interval '19 days'),
+  (3, 3, '7-ELEVEN 交貨便', '711-20260003',  5, now() - interval '14 days', now() - interval '12 days'),
+  (4, 1, '黑貓宅急便',     'TCAT-20260004', 3, now() - interval '3 days',  now() - interval '1 day'),
+  (5, 2, '黑貓宅急便',     'TCAT-20260005', 4, now() - interval '1 day',   NULL);
+
+-- 需序號管理商品出貨後標記為 sold（BR-017）
+UPDATE serial_number SET status = 'sold', storeid = NULL, orderid = 1, line_no = 2 WHERE productid = 5  AND sn = 'SN005-1-0001';
+UPDATE serial_number SET status = 'sold', storeid = NULL, orderid = 2, line_no = 1 WHERE productid = 13 AND sn = 'SN013-2-0001';
+UPDATE serial_number SET status = 'sold', storeid = NULL, orderid = 4, line_no = 1 WHERE productid = 14 AND sn = 'SN014-1-0001';
+UPDATE serial_number SET status = 'sold', storeid = NULL, orderid = 5, line_no = 1 WHERE productid = 6  AND sn = 'SN006-2-0001';
+
+-- 扣減已出貨商品的現有庫存（#1～#5）
+UPDATE inventory SET on_hand_qty = on_hand_qty - 1 WHERE (storeid, productid) IN ((1, 3), (1, 5), (1, 9), (2, 13), (2, 20), (3, 3), (1, 14), (2, 6), (2, 10));
+UPDATE inventory SET on_hand_qty = on_hand_qty - 2 WHERE (storeid, productid) IN ((1, 18), (1, 32));
+
+-- 預扣未出貨訂單的庫存（#6 processing、#7 received）
+UPDATE inventory SET reserved_qty = reserved_qty + 1 WHERE (storeid, productid) IN ((1, 23), (1, 26), (3, 35));
+
+-- 出貨庫存異動紀錄（BR-013）
+INSERT INTO wh_log (storeid, productid, employee_id, type, quantity, qty_after, source_type, source_id, logged_at) VALUES
+  -- #1 出貨（台北倉）
+  (1, 3,  3, 'outbound', -1, 14, 'order', 1, now() - interval '38 days'),
+  (1, 5,  3, 'outbound', -1,  4, 'order', 1, now() - interval '38 days'),
+  (1, 9,  3, 'outbound', -1, 22, 'order', 1, now() - interval '38 days'),
+  -- #2 出貨（台中倉）
+  (2, 13, 4, 'outbound', -1,  5, 'order', 2, now() - interval '22 days'),
+  (2, 20, 4, 'outbound', -1, 17, 'order', 2, now() - interval '22 days'),
+  -- #3 出貨（高雄倉）
+  (3, 3,  5, 'outbound', -1, 20, 'order', 3, now() - interval '14 days'),
+  -- #4 出貨（台北倉）
+  (1, 14, 3, 'outbound', -1,  5, 'order', 4, now() - interval '3 days'),
+  (1, 18, 3, 'outbound', -2, 16, 'order', 4, now() - interval '3 days'),
+  (1, 32, 3, 'outbound', -2, 12, 'order', 4, now() - interval '3 days'),
+  -- #5 出貨（台中倉）
+  (2, 6,  4, 'outbound', -1,  3, 'order', 5, now() - interval '1 day'),
+  (2, 10, 4, 'outbound', -1, 15, 'order', 5, now() - interval '1 day');
+
+-- 商品評價（BR-019：僅限已結案訂單中的商品；刻意不評價商品 12 以相容既有測試）
+INSERT INTO review (orderid, productid, rating, comment, created_at) VALUES
+  (1, 3,  5, '效能強大，多工處理非常順暢，出貨速度也很快！', now() - interval '34 days'),
+  (1, 5,  5, '主機板用料紮實，WiFi 7 連線很穩定，組裝體驗很好。', now() - interval '34 days'),
+  (2, 13, 4, '雙風扇體積小巧好安裝，跑遊戲溫度控制得不錯。', now() - interval '18 days'),
+  (2, 20, 5, '全模組線材整理方便，運轉幾乎聽不到聲音。', now() - interval '18 days'),
+  (3, 3,  4, '效能表現很滿意，超商取貨包裝完整。', now() - interval '11 days'),
+  (4, 14, 5, '2K 遊戲特效全開幀數穩定，特價入手超划算！', now() - interval '12 hours'),
+  (4, 18, 4, '讀取速度快，拿來當遊戲碟性價比很高。', now() - interval '12 hours');
+
+-- 沙幣異動紀錄（BR-018；各會員加總與 customer.sand_coin 一致：6→500、7→0、8→120）
+INSERT INTO coin_log (customer_id, orderid, points, type, created_at) VALUES
+  (6, 1,  255, 'earn',   now() - interval '35 days'),
+  (7, 2,  208, 'earn',   now() - interval '19 days'),
+  (8, 3,  120, 'earn',   now() - interval '12 days'),
+  (6, 8,  -50, 'redeem', now() - interval '10 days'),
+  (6, 8,   50, 'refund', now() - interval '9 days'),
+  (7, 5, -208, 'redeem', now() - interval '3 days'),
+  (6, 4,  332, 'earn',   now() - interval '1 day'),
+  (6, 6,  -87, 'redeem', now() - interval '1 day');
+
+-- 盤點單與盤點明細（#1 已核准並調整庫存與寫 wh_log；#2 待審核）
+INSERT INTO stocktake (stocktake_id, storeid, employee_id, stocktake_date, status, reviewed_by, reviewed_at) VALUES
+  (1, 1, 3, CURRENT_DATE - 15, 'approved', 1,    now() - interval '14 days'),
+  (2, 2, 4, CURRENT_DATE - 2,  'pending',  NULL, NULL);
+SELECT setval('stocktake_stocktake_id_seq', 2);
+
+INSERT INTO stocktake_item (stocktake_id, productid, book_qty, actual_qty) VALUES
+  (1, 17, 11, 10),
+  (1, 19,  8,  8),
+  (2, 21,  8,  7),
+  (2, 22, 15, 15);
+
+-- 核准盤點 #1 的盤虧調整（BR-013）
+UPDATE inventory SET on_hand_qty = on_hand_qty - 1 WHERE storeid = 1 AND productid = 17;
+INSERT INTO wh_log (storeid, productid, employee_id, type, quantity, qty_after, source_type, source_id, logged_at) VALUES
+  (1, 17, 1, 'adjustment', -1, 10, 'stocktake', 1, now() - interval '14 days');
+
 COMMIT;

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
@@ -7,6 +7,15 @@ import ProductDetailView from '@/views/ProductDetailView.vue'
 import StorefrontLayout from '@/layouts/StorefrontLayout.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
+import { useCatalogStore } from '@/stores/catalog'
+import { api, ApiError } from '@/api/client'
+import { mockCartApi } from './fixtures/cartApi'
+import { mockProductApi } from './fixtures/productApi'
+
+beforeEach(() => {
+  mockCartApi()
+})
+afterEach(() => vi.restoreAllMocks())
 
 async function mountAt(path) {
   const router = createAppRouter(createMemoryHistory())
@@ -36,6 +45,25 @@ describe('商品詳情頁', () => {
     const wrapper = await mountAt('/products/abc')
     expect(wrapper.text()).toContain('商品不存在')
   })
+
+  it('載入完成前顯示載入中', async () => {
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/products/12')
+    const wrapper = mount(ProductDetailView, { global: { plugins: [router] } })
+    expect(wrapper.text()).toContain('載入中')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('載入中')
+  })
+
+  it('伺服器錯誤時顯示載入失敗而不是商品不存在，可以重新載入', async () => {
+    api.get.mockRejectedValueOnce(new ApiError(500, '伺服器發生錯誤'))
+    const wrapper = await mountAt('/products/12')
+    expect(wrapper.text()).toContain('商品載入失敗')
+    expect(wrapper.text()).not.toContain('商品不存在')
+    await wrapper.findAll('button').find((b) => b.text() === '重新載入').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('h1').text()).toContain('RTX 5070 Ti')
+  })
 })
 
 describe('商品詳情頁麵包屑', () => {
@@ -44,11 +72,13 @@ describe('商品詳情頁麵包屑', () => {
     setActivePinia(createPinia())
   })
 
-  it('顯示商品分類並連回該分類的商品列表', async () => {
+  it('顯示各層分類並連回該分類的商品列表', async () => {
+    await useCatalogStore().fetchCategories()
     const wrapper = await mountAt('/products/12')
     const links = wrapper.findAll('nav a')
-    expect(links.map((a) => a.text())).toEqual(['首頁', '顯示卡'])
-    expect(links[1].attributes('href')).toBe('/products?category=gpu')
+    expect(links.map((a) => a.text())).toEqual(['首頁', '電腦零組件', '顯示卡'])
+    expect(links[1].attributes('href')).toBe('/products?category=components')
+    expect(links[2].attributes('href')).toBe('/products?category=gpu')
   })
 })
 
@@ -87,6 +117,13 @@ describe('商品詳情頁價格', () => {
     expect(text).not.toContain('限時')
     expect(text).not.toContain('省 NT$')
   })
+
+  it('買一送一顯示活動說明，售價維持原價', async () => {
+    const text = (await mountAt('/products/29')).text()
+    expect(text).toContain('NT$2,590')
+    expect(text).toContain('ARGB 風扇買一送一')
+    expect(text).not.toContain('省 NT$')
+  })
 })
 
 describe('商品詳情頁購買', () => {
@@ -113,7 +150,9 @@ describe('商品詳情頁購買', () => {
     const wrapper = await mountAt('/products/12')
     await wrapper.findAll('button').find((b) => b.attributes('aria-label') === '增加數量').trigger('click')
     await buttonByText(wrapper, '加入購物車').trigger('click')
-    expect(useCartStore().items).toEqual([{ productid: 12, qty: 2 }])
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith('/cart/items', { productid: 12, quantity: 2 })
+    expect(useCartStore().qtyOf(12)).toBe(2)
     expect(wrapper.find('input').element.value).toBe('1')
     expect(wrapper.text()).toContain('已加入購物車')
   })
@@ -128,10 +167,37 @@ describe('商品詳情頁購買', () => {
 
   it('購物車已有全部可售數量時不能再加入', async () => {
     useAuthStore().setSession('token', { user_id: 1, name: 'test', roles: ['customer'] })
-    useCartStore().addItem(1, 3) // 商品 1 可售 3 件
+    mockCartApi({ 1: 3 }) // 商品 1 可售 3 件
     const wrapper = await mountAt('/products/1')
     expect(buttonByText(wrapper, '加入購物車').attributes('disabled')).toBeDefined()
     expect(wrapper.text()).toContain('購物車裡已有全部可售數量')
+  })
+
+  it('買一送一的數量上限為可售數量的一半', async () => {
+    const wrapper = await mountAt('/products/29') // 可售 40 件
+    await wrapper.find('input').setValue(99)
+    expect(wrapper.find('input').element.value).toBe('20')
+  })
+
+  it('加入失敗時顯示後端訊息，不顯示已加入', async () => {
+    useAuthStore().setSession('token', { user_id: 1, name: 'test', roles: ['customer'] })
+    const wrapper = await mountAt('/products/12')
+    api.post.mockRejectedValueOnce(new ApiError(409, '', { message: '超過可售數量，請減少購買數量' }))
+    await buttonByText(wrapper, '直接購買').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('超過可售數量，請減少購買數量')
+    expect(wrapper.text()).not.toContain('已加入購物車')
+    expect(wrapper.vm.$router.currentRoute.value.name).toBe('product-detail')
+  })
+
+  it.each([
+    [12, '現貨'],
+    [1, '少量'],
+    [31, '缺貨'],
+  ])('商品 %i 的可售狀態為%s（PCS-F-004）', async (id, label) => {
+    const wrapper = await mountAt(`/products/${id}`)
+    const shown = wrapper.findAll('p').map((p) => p.text()).filter((t) => ['現貨', '少量', '缺貨'].includes(t))
+    expect(shown[0]).toBe(label)
   })
 
   it('缺貨商品顯示缺貨並停用購買按鈕', async () => {
@@ -176,6 +242,25 @@ describe('商品詳情頁分頁', () => {
     expect(wrapper.find('[aria-selected="true"]').text()).toBe('評價')
     expect(wrapper.findAll('[role="tabpanel"]')).toHaveLength(1)
     expect(wrapper.text()).toContain('目前還沒有評價')
+  })
+
+  it('有評價時顯示平均評分與評價列表，內容會跳脫', async () => {
+    api.get.mockRestore()
+    mockProductApi({
+      detail: {
+        avg_rating: 4,
+        review_count: 1,
+        reviews: [{ review_id: 1, rating: 4, comment: '<b>很涼</b>', created_at: '2026-12-01T04:00:00.000Z' }],
+      },
+    })
+    const wrapper = await mountAt('/products/12')
+    expect(wrapper.text()).toContain('★ 4.0')
+    expect(wrapper.text()).toContain('1 則評價')
+    await clickTab(wrapper, '評價')
+    const panel = wrapper.find('[role="tabpanel"]')
+    expect(panel.text()).toContain('★★★★☆')
+    expect(panel.text()).toContain('<b>很涼</b>')
+    expect(panel.find('b').exists()).toBe(false)
   })
 })
 
