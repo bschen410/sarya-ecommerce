@@ -7,16 +7,25 @@ import AdminLayout from '@/layouts/AdminLayout.vue'
 const ADMIN_COMPONENTS = {
   'admin-dashboard': () => import('@/views/admin/DashboardView.vue'),
   'admin-products': () => import('@/views/admin/AdminProductsView.vue'),
+  'admin-orders': () => import('@/views/admin/AdminOrdersView.vue'),
 }
 
-const adminChildren = adminMenu.flatMap((group) =>
-  group.items.map((item) => ({
-    path: item.path,
-    name: item.name,
-    component: ADMIN_COMPONENTS[item.name] ?? (() => import('@/views/admin/PlaceholderView.vue')),
-    meta: { title: item.title, subsystem: item.subsystem, roles: item.roles },
-  })),
-)
+const adminChildren = [
+  ...adminMenu.flatMap((group) =>
+    group.items.map((item) => ({
+      path: item.path,
+      name: item.name,
+      component: ADMIN_COMPONENTS[item.name] ?? (() => import('@/views/admin/PlaceholderView.vue')),
+      meta: { title: item.title, subsystem: item.subsystem, roles: item.roles },
+    })),
+  ),
+  {
+    path: 'orders/:id',
+    name: 'admin-order-detail',
+    component: () => import('@/views/admin/AdminOrderDetailView.vue'),
+    meta: { title: '訂單明細', subsystem: 'OMS', roles: ['sales'] },
+  },
+]
 
 export const routes = [
   // 登入與註冊共用同一個元件，版面不含商城的頁首頁尾

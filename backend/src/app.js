@@ -1,6 +1,7 @@
 import express from 'express'
 import { errorHandler, notFound } from './middleware/errorHandler.js'
 import { addressesRouter } from './routes/addresses.js'
+import { adminOrdersRouter } from './routes/adminOrders.js'
 import { adminProductsRouter } from './routes/adminProducts.js'
 import { authRouter } from './routes/auth.js'
 import { cartRouter } from './routes/cart.js'
@@ -25,6 +26,7 @@ app.use('/api/cart', cartRouter)
 app.use('/api/addresses', addressesRouter)
 app.use('/api/checkout', checkoutRouter)
 app.use('/api/orders', ordersRouter)
+app.use('/api/admin/orders', adminOrdersRouter)
 
 // 必須放在所有路由之後
 app.use(notFound)
