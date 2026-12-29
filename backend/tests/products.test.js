@@ -135,6 +135,41 @@ describe('品牌、價格、庫存（SFCS-F-002）', () => {
   })
 })
 
+describe('規格值（SFCS-F-002）', () => {
+  it('回傳分類與下層商品的規格選項，不受已選品牌及規格影響', async () => {
+    const res = await list({ category: 'gpu', brand: 'ASUS', spec: '14:8' })
+    expect(res.status).toBe(200)
+    expect(ids(res)).toEqual([15])
+    expect(res.body.specs).toContainEqual({
+      field_id: 14, name: '顯存容量', unit: 'GB', category_name: '顯示卡', values: ['16', '8'],
+    })
+    expect(res.body.brands).toEqual([{ name: 'ASUS', count: 1 }])
+
+    const child = await list({ category: 'ssd' })
+    expect(child.body.specs).toContainEqual({
+      field_id: 16, name: '容量', unit: 'GB', category_name: '儲存裝置', values: ['1000', '2000'],
+    })
+  })
+
+  it('同規格任一值、不同規格都要符合，並可與其他條件組合', async () => {
+    expect(sortedIds(await list({ category: 'gpu', spec: ['14:8', '14:16'], brand: 'ASUS' }))).toEqual([12, 15])
+    expect(ids(await list({ category: 'gpu', spec: ['14:8', '14:16', '15:750'], brand: 'ASUS', in_stock: 'true' }))).toEqual([12])
+    expect(ids(await list({ category: 'gpu', spec: ['14:8', '15:750'] }))).toEqual([])
+  })
+
+  it('規格值以精確文字比對，不存在的值不會符合', async () => {
+    expect(ids(await list({ spec: '14:1' }))).toEqual([])
+    expect(ids(await list({ spec: "14:8' OR '1'='1" }))).toEqual([])
+    expect(ids(await list({ spec: '' }))).toEqual(ids(await list()))
+  })
+
+  it.each(['14', '0:8', '2147483648:8', '14:', '14:  ', '14:%00'])('不合法的規格 %s 回 400', async (spec) => {
+    const res = await request(app).get(`/api/products?spec=${spec}`)
+    expect(res.status).toBe(400)
+    expect(res.body.message).toBeTruthy()
+  })
+})
+
 describe('排序（SFCS-F-003）', () => {
   it('預設與 newest 為最新上架在前', async () => {
     const res = await list()
