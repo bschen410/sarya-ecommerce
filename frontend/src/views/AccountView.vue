@@ -1,4 +1,6 @@
 <script setup>
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import { computed, onMounted, reactive, ref } from 'vue'
 import {
   changePassword,
@@ -14,7 +16,6 @@ import { fetchMemberOrders } from '@/api/memberOrders'
 import FormField from '@/components/FormField.vue'
 import PasswordField from '@/components/PasswordField.vue'
 import ProductThumb from '@/components/ProductThumb.vue'
-import { useAuthStore } from '@/stores/auth'
 import {
   formatDateTime,
   ORDER_STATUS_OPTIONS,
@@ -26,7 +27,13 @@ import {
 import { money } from '@/utils/price'
 import { validateAddress, validatePasswordChange, validateProfile } from '@/utils/validators'
 
+const router = useRouter()
 const auth = useAuthStore()
+
+function logout() {
+auth.logout()
+router.push({ name: 'home' })
+}
 
 // ---------- 頂部區塊切換（預設顯示訂單列表，保留既有行為） ----------
 const SECTIONS = [
@@ -285,36 +292,58 @@ onMounted(() => load(1))
 
 <template>
   <section class="mx-auto max-w-[1200px] px-4 py-8 text-ink">
-    <header class="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
-      <div>
-        <h1 class="text-2xl font-bold">會員中心</h1>
-        <p class="mt-1 text-sm text-muted">{{ auth.user?.name }}，您好。可於此查詢您的訂單與維護會員資料。</p>
+    <nav aria-label="麵包屑" class="text-xs text-gray-400">
+      <RouterLink :to="{ name: 'home' }" class="hover:text-ink">首頁</RouterLink>
+      <span class="mx-2">/</span>
+      <span aria-current="page">會員中心</span>
+    </nav>
+
+    <header class="mt-7 flex flex-col gap-6 rounded-xl border border-line bg-white p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex min-w-0 items-center gap-4">
+        <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-media text-xl font-bold text-primary" aria-hidden="true">
+          {{ auth.user?.name?.slice(0, 1) || '會' }}
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-lg font-bold">{{ auth.user?.name || '會員' }}</h1>
+          <p class="mt-1 break-words text-xs text-muted">{{ auth.user?.loginid || '帳號尚未提供' }}</p>
+        </div>
       </div>
       <p v-if="activeSection === 'orders' && !loading && !error" class="text-sm text-muted">
         共 {{ pagination.total }} 筆訂單
       </p>
     </header>
 
-    <!-- 會員中心主分區導覽 -->
-    <nav aria-label="會員中心功能" class="mt-5 flex flex-wrap gap-2 border-b border-line pb-4">
-      <button
-        v-for="sec in SECTIONS"
-        :key="sec.key"
-        type="button"
-        :aria-current="activeSection === sec.key ? 'page' : undefined"
-        class="h-9 cursor-pointer rounded-md px-4 text-sm font-medium transition-colors"
-        :class="
-          activeSection === sec.key
-            ? 'bg-ink text-white'
-            : 'border border-line-strong bg-white text-body hover:bg-page'
-        "
-        @click="selectSection(sec.key)"
-      >
-        {{ sec.label }}
-      </button>
+    <!-- 會員中心選單 -->
+    <div class="mt-7 grid items-start gap-6 md:grid-cols-[200px_minmax(0,1fr)]">
+    <nav aria-label="會員中心功能" class="mt-7">
+      <ul class="space-y-1 text-sm">
+        <li v-for="sec in SECTIONS" :key="sec.key">
+          <button
+            type="button"
+            class="w-full cursor-pointer rounded-lg px-4 py-3 text-left"
+            :class="activeSection === sec.key
+              ? 'border-l-2 border-primary bg-white font-bold'
+              : 'text-muted hover:bg-white'"
+            :aria-current="activeSection === sec.key ? 'page' : undefined"
+            @click="selectSection(sec.key)"
+          >
+            {{ sec.label }}
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            class="w-full cursor-pointer rounded-lg px-4 py-3 text-left text-muted hover:bg-white"
+            @click="logout"
+          >
+            登出
+          </button>
+        </li>
+      </ul>
     </nav>
-
+    
     <!-- ==================== 我的訂單 ==================== -->
+    <div class="min-w-0">
     <template v-if="activeSection === 'orders'">
       <!-- 狀態篩選列 -->
       <div class="mt-6 flex flex-wrap items-center gap-2" role="tablist" aria-label="訂單狀態篩選">
@@ -647,5 +676,7 @@ onMounted(() => load(1))
         </article>
       </div>
     </section>
+    </div>
+    </div>
   </section>
 </template>
