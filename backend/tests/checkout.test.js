@@ -112,12 +112,16 @@ describe('POST /api/checkout/preview：金額（BR-005、BR-006、BR-009）', ()
 
   it('試算不寫入資料', async () => {
     const productids = await fillCart({ 2: 1 })
-    await preview({ productids, coin_used: 100 })
-    const { rows } = await pool.query(
+    const { rows: [before] } = await pool.query(
       `SELECT (SELECT sand_coin FROM customer WHERE customer_id = 6) AS coin, (SELECT COUNT(*)::int FROM cart_item) AS cart,
               (SELECT SUM(reserved_qty)::int FROM inventory) AS reserved`,
     )
-    expect(rows[0]).toEqual({ coin: 500, cart: 1, reserved: 0 })
+    await preview({ productids, coin_used: 100 })
+    const { rows: [after] } = await pool.query(
+      `SELECT (SELECT sand_coin FROM customer WHERE customer_id = 6) AS coin, (SELECT COUNT(*)::int FROM cart_item) AS cart,
+              (SELECT SUM(reserved_qty)::int FROM inventory) AS reserved`,
+    )
+    expect(after).toEqual(before)
   })
 })
 
